@@ -1,7 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>cbusillo/odoo-devkit//renovate/default"],
-  "pep723": {
-    "managerFilePatterns": ["/\\.py$/"]
-  }
+  "extends": ["github>cbusillo/.github//renovate/default"]
 }
