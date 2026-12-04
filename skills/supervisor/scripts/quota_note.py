@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.13"
+# ///
+
 import json
 import os
 import re
