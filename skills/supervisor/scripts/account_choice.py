@@ -23,6 +23,7 @@ from typing import Any
 if __package__:
     from skills.supervisor.scripts import quota_note
 else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import quota_note
 
 PROVIDERS = ("openai", "anthropic", "google")
