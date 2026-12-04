@@ -20,6 +20,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from skills.supervisor.scripts import quota_note
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import quota_note
+
 PROVIDERS = ("openai", "anthropic", "google")
 
 
@@ -137,7 +143,7 @@ def validate_config(section):
     return {"snapshot_command": command, "accounts": result}
 
 
-def read_snapshot(command, runner=None):
+def read_snapshot(command, runner=None, timeout=SNAPSHOT_TIMEOUT_SECONDS):
     """Return (snapshot, None) or (None, why it is unavailable). Never raises for a bad read."""
     runner = runner or subprocess.run
     if not command:
@@ -145,7 +151,7 @@ def read_snapshot(command, runner=None):
     argv = [str(Path(command[0]).expanduser()), *command[1:]]
     try:
         completed = runner(
-            argv, capture_output=True, text=True, timeout=SNAPSHOT_TIMEOUT_SECONDS, check=False
+            argv, capture_output=True, text=True, timeout=timeout, check=False
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return None, f"snapshot command could not run ({type(error).__name__})"
@@ -228,6 +234,7 @@ def resolve_choice(provider: str, config: dict, snapshot: dict, account_id: obje
                   if isinstance(entry, dict) and entry.get("accountID") == account_id), None)
     return {**decision(configured[0], source, reason, account_id=account_id,
                     remaining=row.get("remainingFraction"), unused_at_pace=provider_unused_at_pace(snapshot, provider),
+                    quota=quota_note.from_snapshot(snapshot),
                     **window_report(row), **snapshot_notices(snapshot)),
             "ranking_entry": {key: entry.get(key) for key in ("reason", "notes", "deadline", "reserve", "targetPointsPerHour",
                                                               "depleteBy", "bankedResetExpiresAt", "spendsCreditsBeforeReset",
@@ -403,13 +410,14 @@ def choose(provider, config, snapshot, unavailable_reason, now=None, name=None):
 
 
 def decision(account, source, reason, account_id=None, remaining=None, limiting_window_label=None,
-             window_capacity=None, configuration_errors=(), reset_prompts=(), banked_resets=None, unused_at_pace=None):
+             window_capacity=None, configuration_errors=(), reset_prompts=(), banked_resets=None, unused_at_pace=None,
+             quota=None):
     binding = {"account_binding": GOOGLE_ACCOUNT_BINDING} if account["provider"] == "google" else {}
     return {**binding, "name": account["name"], "provider": account["provider"], "source": source,
             "reason": reason, "account_id": account_id, "remaining_fraction": remaining,
             "limiting_window_label": limiting_window_label,
             "window_capacity": window_capacity or dict.fromkeys(REPORTED_PERIODS.values()),
-            "banked_resets": banked_resets, "unused_at_pace": unused_at_pace,
+            "banked_resets": banked_resets, "unused_at_pace": unused_at_pace, "quota_note": quota,
             "env": account["env"], "configuration_errors": list(configuration_errors),
             "reset_prompts": list(reset_prompts)}
 
@@ -690,6 +698,8 @@ def account_summary(account: dict, *, pace: bool = False, shared: bool = True) -
         if shared:
             result["provider_weekly_points_per_hour"] = account.get("provider_weekly_points_per_hour")
             result["forecast"] = (account.get("unused_at_pace") or {}).get("line")
+            if note := quota_note.show(account.get("quota_note")):
+                result["quota"] = note
         if entry.get("creditWorkloadMultiplier") is not None:
             result["credit_workload_multiplier"] = entry["creditWorkloadMultiplier"]
     return result
@@ -704,13 +714,27 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--pace", action="store_true", help="include published workload targets and the provider forecast")
     view.add_argument("--details", action="store_true", help="show full capacity, ranking and account diagnostics")
+    parser.add_argument("--record-launch", action="store_true",
+                        help="record a Context Panel launch receipt for each chosen account, for launchers outside iterm_tab.py")
     args = parser.parse_args()
     try:
         choices = select_batch(args.provider, args.config, args.account, args.count)
+        receipt_name = None
+        if args.record_launch:
+            if len(choices) != 1:
+                raise ValueError("--record-launch records one launch; choose one account at a time")
+            try:
+                receipt = record_launch(choices[0])
+            except OSError as error:
+                raise ValueError(f"launch receipt was not recorded ({type(error).__name__}); nothing was launched") from error
+            receipt_name = receipt.name if receipt else None
         rows = [public(choice) for choice in choices]
         if not args.details:
             rows = [account_summary(row, pace=args.pace, shared=index == 0) for index, row in enumerate(rows)]
-        print(json.dumps(rows[0] if args.count == 1 else rows, indent=2 if args.details else None))
+        output: Any = rows[0] if args.count == 1 else rows
+        if args.record_launch:
+            output = {**rows[0], "launch_receipt": receipt_name}
+        print(json.dumps(output, indent=2 if args.details else None))
     except ValueError as error:
         parser.exit(1, f"refused: {error}\n")
 

@@ -55,6 +55,11 @@ class RoutineCheckTests(unittest.TestCase):
         self.enterContext(patch_attr(routine_check.radar.github_identity, "configured_bot_logins", return_value=["agent[bot]"]))
         self.enterContext(patch.object(session_closeout.closure, "source_records", return_value={}))
 
+    def test_digest_shows_each_quota_note_line(self) -> None:
+        output = routine_check.digest({"quota": {"ok": True, "text": "Quota guide (full)\n- OpenAI has spare quota."}})
+        self.assertIn("QUOTA Quota guide (full)\nQUOTA - OpenAI has spare quota.", output)
+        self.assertNotIn("QUOTA", routine_check.digest({"quota": {"ok": True, "text": None}}))
+
     def test_lead_handoff_rows_repeat_for_milestone_seat_until_posted(self) -> None:
         now = datetime(2026, 11, 11, tzinfo=UTC)
         started = now - timedelta(hours=20)
