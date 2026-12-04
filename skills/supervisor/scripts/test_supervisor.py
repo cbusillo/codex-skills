@@ -1571,6 +1571,24 @@ class AccountChoiceTests(unittest.TestCase):
             choice["reset_prompts"] = ["Apply fixture reset now"]
             self.assertEqual(preview()["notify_director"], choice["reset_prompts"])
 
+    def test_pace_preview_shows_the_quota_note_and_record_launch_records_each_choice(self) -> None:
+        snapshot = self.snapshot()
+        snapshot["answers"]["quotaNote"] = {"signature": "s1", "full": "Quota guide", "brief": "All on pace."}
+        choice = account_choice.choose("anthropic", accounts_config(), snapshot, None, now=NOW)
+        recorded = []
+        with patch.object(account_choice, "select_batch", return_value=[choice]), \
+                patch.object(account_choice, "record_launch", side_effect=recorded.append), \
+                patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": "", "CODEX_SESSION_ID": ""}):
+            def preview(*options: str) -> dict:
+                with patch.object(sys, "argv", ["chooser", "--provider", "anthropic", *options]), contextlib.redirect_stdout(io.StringIO()) as out:
+                    account_choice.main()
+                return json.loads(out.getvalue())
+            self.assertEqual(preview("--pace")["quota"], "Quota guide")
+            self.assertNotIn("quota", preview())
+            self.assertEqual(recorded, [])
+            preview("--record-launch")
+            self.assertEqual(recorded, [choice])
+
     def test_named_preview_can_read_an_account_when_the_ranking_is_unusable(self) -> None:
         snapshot = self.snapshot()
         snapshot["ranking"] *= 2

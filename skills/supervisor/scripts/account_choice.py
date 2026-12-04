@@ -20,6 +20,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import quota_note
+
 PROVIDERS = ("openai", "anthropic", "google")
 
 
@@ -228,6 +230,7 @@ def resolve_choice(provider: str, config: dict, snapshot: dict, account_id: obje
                   if isinstance(entry, dict) and entry.get("accountID") == account_id), None)
     return {**decision(configured[0], source, reason, account_id=account_id,
                     remaining=row.get("remainingFraction"), unused_at_pace=provider_unused_at_pace(snapshot, provider),
+                    quota=quota_note.from_snapshot(snapshot),
                     **window_report(row), **snapshot_notices(snapshot)),
             "ranking_entry": {key: entry.get(key) for key in ("reason", "notes", "deadline", "reserve", "targetPointsPerHour",
                                                               "depleteBy", "bankedResetExpiresAt", "spendsCreditsBeforeReset",
@@ -403,13 +406,14 @@ def choose(provider, config, snapshot, unavailable_reason, now=None, name=None):
 
 
 def decision(account, source, reason, account_id=None, remaining=None, limiting_window_label=None,
-             window_capacity=None, configuration_errors=(), reset_prompts=(), banked_resets=None, unused_at_pace=None):
+             window_capacity=None, configuration_errors=(), reset_prompts=(), banked_resets=None, unused_at_pace=None,
+             quota=None):
     binding = {"account_binding": GOOGLE_ACCOUNT_BINDING} if account["provider"] == "google" else {}
     return {**binding, "name": account["name"], "provider": account["provider"], "source": source,
             "reason": reason, "account_id": account_id, "remaining_fraction": remaining,
             "limiting_window_label": limiting_window_label,
             "window_capacity": window_capacity or dict.fromkeys(REPORTED_PERIODS.values()),
-            "banked_resets": banked_resets, "unused_at_pace": unused_at_pace,
+            "banked_resets": banked_resets, "unused_at_pace": unused_at_pace, "quota_note": quota,
             "env": account["env"], "configuration_errors": list(configuration_errors),
             "reset_prompts": list(reset_prompts)}
 
@@ -690,6 +694,8 @@ def account_summary(account: dict, *, pace: bool = False, shared: bool = True) -
         if shared:
             result["provider_weekly_points_per_hour"] = account.get("provider_weekly_points_per_hour")
             result["forecast"] = (account.get("unused_at_pace") or {}).get("line")
+            if note := quota_note.show(account.get("quota_note")):
+                result["quota"] = note
         if entry.get("creditWorkloadMultiplier") is not None:
             result["credit_workload_multiplier"] = entry["creditWorkloadMultiplier"]
     return result
@@ -704,9 +710,14 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--pace", action="store_true", help="include published workload targets and the provider forecast")
     view.add_argument("--details", action="store_true", help="show full capacity, ranking and account diagnostics")
+    parser.add_argument("--record-launch", action="store_true",
+                        help="record a Context Panel launch receipt for each chosen account, for launchers outside iterm_tab.py")
     args = parser.parse_args()
     try:
         choices = select_batch(args.provider, args.config, args.account, args.count)
+        if args.record_launch:
+            for choice in choices:
+                record_launch(choice)
         rows = [public(choice) for choice in choices]
         if not args.details:
             rows = [account_summary(row, pace=args.pace, shared=index == 0) for index, row in enumerate(rows)]
