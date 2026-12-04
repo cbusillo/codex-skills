@@ -36,7 +36,7 @@ def show(note: dict | None, *, env=None, home: Path | None = None, now: datetime
     directory = state_directory(env, home or Path.home())
     path = directory / (re.sub(r"[^A-Za-z0-9_.-]", "_", session) + ".json")
     shown = last_shown(path)
-    if shown and shown["signature"] == note["signature"] and now - shown["at"] < REFRESH_AFTER:
+    if shown and shown["signature"] == note["signature"] and timedelta() <= now - shown["at"] < REFRESH_AFTER:
         return f"Quota unchanged since {shown['at'].astimezone():%-I:%M %p}: {note['brief']}"
     try:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)

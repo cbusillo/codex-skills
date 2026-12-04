@@ -1586,7 +1586,7 @@ class AccountChoiceTests(unittest.TestCase):
             self.assertEqual(preview("--pace")["quota"], "Quota guide")
             self.assertNotIn("quota", preview())
             self.assertEqual(recorded, [])
-            preview("--record-launch")
+            self.assertIn("launch_receipt", preview("--record-launch"))
             self.assertEqual(recorded, [choice])
         with patch.object(account_choice, "select_batch", return_value=[choice, choice]), \
                 patch.object(account_choice, "record_launch", side_effect=recorded.append), \

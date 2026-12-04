@@ -39,6 +39,7 @@ class QuotaNoteTests(unittest.TestCase):
     def test_the_full_note_returns_after_a_day_even_without_a_change(self) -> None:
         self.show()
         self.assertEqual(self.show(now=NOW + quota_note.REFRESH_AFTER), NOTE["full"])
+        self.assertEqual(self.show(now=NOW - timedelta(hours=1)), NOTE["full"])
 
     def test_a_state_file_without_a_timezone_falls_back_to_the_full_note(self) -> None:
         state = quota_note.state_directory({"CODE_HOME": str(self.home)}, self.home)

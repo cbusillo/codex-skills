@@ -718,17 +718,22 @@ def main():
     args = parser.parse_args()
     try:
         choices = select_batch(args.provider, args.config, args.account, args.count)
+        receipt_name = None
         if args.record_launch:
             if len(choices) != 1:
                 raise ValueError("--record-launch records one launch; choose one account at a time")
             try:
-                record_launch(choices[0])
+                receipt = record_launch(choices[0])
             except OSError as error:
                 raise ValueError(f"launch receipt was not recorded ({type(error).__name__}); nothing was launched") from error
+            receipt_name = receipt.name if receipt else None
         rows = [public(choice) for choice in choices]
         if not args.details:
             rows = [account_summary(row, pace=args.pace, shared=index == 0) for index, row in enumerate(rows)]
-        print(json.dumps(rows[0] if args.count == 1 else rows, indent=2 if args.details else None))
+        output: Any = rows[0] if args.count == 1 else rows
+        if args.record_launch:
+            output = {**rows[0], "launch_receipt": receipt_name}
+        print(json.dumps(output, indent=2 if args.details else None))
     except ValueError as error:
         parser.exit(1, f"refused: {error}\n")
 

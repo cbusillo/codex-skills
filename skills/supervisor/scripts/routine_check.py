@@ -664,8 +664,11 @@ def build_readers(args: argparse.Namespace, watch: dict) -> dict[str, Callable[[
         return result
 
     def quota() -> dict:
-        snapshot, problem = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"],
-                                                         timeout=QUOTA_READ_TIMEOUT_SECONDS)
+        try:
+            command = account_choice.load_config()["snapshot_command"]
+        except ValueError as error:
+            return {"ok": True, "text": f"unavailable: {error}"}
+        snapshot, problem = account_choice.read_snapshot(command, timeout=QUOTA_READ_TIMEOUT_SECONDS)
         note = quota_note.from_snapshot(snapshot)
         return {"ok": True, "text": quota_note.show(note) if note else f"unavailable: {problem or 'no quota note in the snapshot'}"}
 
