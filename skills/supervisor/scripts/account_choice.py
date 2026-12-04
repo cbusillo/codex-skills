@@ -20,7 +20,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-import quota_note
+if __package__:
+    from skills.supervisor.scripts import quota_note
+else:
+    import quota_note
 
 PROVIDERS = ("openai", "anthropic", "google")
 
@@ -139,7 +142,7 @@ def validate_config(section):
     return {"snapshot_command": command, "accounts": result}
 
 
-def read_snapshot(command, runner=None):
+def read_snapshot(command, runner=None, timeout=SNAPSHOT_TIMEOUT_SECONDS):
     """Return (snapshot, None) or (None, why it is unavailable). Never raises for a bad read."""
     runner = runner or subprocess.run
     if not command:
@@ -147,7 +150,7 @@ def read_snapshot(command, runner=None):
     argv = [str(Path(command[0]).expanduser()), *command[1:]]
     try:
         completed = runner(
-            argv, capture_output=True, text=True, timeout=SNAPSHOT_TIMEOUT_SECONDS, check=False
+            argv, capture_output=True, text=True, timeout=timeout, check=False
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return None, f"snapshot command could not run ({type(error).__name__})"
@@ -716,8 +719,12 @@ def main():
     try:
         choices = select_batch(args.provider, args.config, args.account, args.count)
         if args.record_launch:
-            for choice in choices:
-                record_launch(choice)
+            if len(choices) != 1:
+                raise ValueError("--record-launch records one launch; choose one account at a time")
+            try:
+                record_launch(choices[0])
+            except OSError as error:
+                raise ValueError(f"launch receipt was not recorded ({type(error).__name__}); nothing was launched") from error
         rows = [public(choice) for choice in choices]
         if not args.details:
             rows = [account_summary(row, pace=args.pace, shared=index == 0) for index, row in enumerate(rows)]

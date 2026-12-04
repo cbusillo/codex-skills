@@ -1588,6 +1588,12 @@ class AccountChoiceTests(unittest.TestCase):
             self.assertEqual(recorded, [])
             preview("--record-launch")
             self.assertEqual(recorded, [choice])
+        with patch.object(account_choice, "select_batch", return_value=[choice, choice]), \
+                patch.object(account_choice, "record_launch", side_effect=recorded.append), \
+                patch.object(sys, "argv", ["chooser", "--provider", "anthropic", "--count", "2", "--record-launch"]), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            account_choice.main()
+        self.assertEqual(recorded, [choice])
 
     def test_named_preview_can_read_an_account_when_the_ranking_is_unusable(self) -> None:
         snapshot = self.snapshot()

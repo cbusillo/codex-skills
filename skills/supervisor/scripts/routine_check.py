@@ -49,6 +49,7 @@ director_waits = importlib.import_module("director_waits")
 
 READS_AFTER = {"comments": "questions"}
 ROUTINE_INTERVAL = timedelta(minutes=30)
+QUOTA_READ_TIMEOUT_SECONDS = 10
 LEAD_HANDOFF_COMPACTIONS = 6
 LEAD_HANDOFF_AGE = timedelta(days=2)
 LEAD_HANDOFF_INTERVAL = timedelta(hours=3)
@@ -663,8 +664,10 @@ def build_readers(args: argparse.Namespace, watch: dict) -> dict[str, Callable[[
         return result
 
     def quota() -> dict:
-        snapshot, _ = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"])
-        return {"ok": True, "text": quota_note.show(quota_note.from_snapshot(snapshot))}
+        snapshot, problem = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"],
+                                                         timeout=QUOTA_READ_TIMEOUT_SECONDS)
+        note = quota_note.from_snapshot(snapshot)
+        return {"ok": True, "text": quota_note.show(note) if note else f"unavailable: {problem or 'no quota note in the snapshot'}"}
 
     return {
         "quota": quota,

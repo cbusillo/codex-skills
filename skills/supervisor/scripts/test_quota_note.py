@@ -40,9 +40,16 @@ class QuotaNoteTests(unittest.TestCase):
         self.show()
         self.assertEqual(self.show(now=NOW + quota_note.REFRESH_AFTER), NOTE["full"])
 
+    def test_a_state_file_without_a_timezone_falls_back_to_the_full_note(self) -> None:
+        state = quota_note.state_directory({"CODE_HOME": str(self.home)}, self.home)
+        state.mkdir(parents=True)
+        (state / "session-a.json").write_text('{"signature": "a1b2c3d4", "at": "2026-12-04T14:00:00"}')
+        self.assertEqual(self.show(), NOTE["full"])
+
     def test_a_snapshot_without_a_complete_note_shows_nothing(self) -> None:
         self.assertIsNone(quota_note.from_snapshot({"answers": {"quotaNote": {"signature": "x", "full": ""}}}))
         self.assertIsNone(quota_note.show(quota_note.from_snapshot(None)))
+        self.assertIsNone(quota_note.from_snapshot({"answers": ["unavailable"]}))
         self.assertEqual(quota_note.from_snapshot({"answers": {"quotaNote": NOTE}}), NOTE)
 
 
