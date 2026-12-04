@@ -2001,6 +2001,11 @@ launch record use `iterm_tab.py new --details`. Keep recovery diagnostics privat
 To place more work, add `--pace` to the chooser preview. It reports Context Panel's provider
 forecast and provider and selected-account targets in weekly percentage points per hour.
 An unknown target is null. Credit workload, when measured separately, is a multiplier.
+It also carries Context Panel's quota note for every provider: which have spare quota to pull
+worthwhile work forward onto, which are on pace and which run short. Each session gets the full
+note when a provider's state changed or a day passed, and a self-contained line otherwise; the
+routine check shows the same note as `QUOTA` lines. A launcher that starts sessions outside
+`iterm_tab.py` adds `--record-launch` so Context Panel counts its launches.
 For a capacity report or to explain a choice, use `--details`. Read the selected ranking entry,
 its reserve and deadlines, and the five-hour and weekly windows' remaining fraction, reset and
 observed burn. The headline fraction belongs to the limiting window. The

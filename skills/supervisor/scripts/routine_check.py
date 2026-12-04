@@ -21,10 +21,12 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import account_choice
 import compact_check
 import foreign_watch
 import github_access
 import oq
+import quota_note
 from github_plan_status import next_actor
 from github_plan_status.next_actor import SUPERVISOR_ACTORS, SUPERVISOR_ROLES
 from github_plan_lease import EXPIRED, UNKNOWN
@@ -47,6 +49,7 @@ director_waits = importlib.import_module("director_waits")
 
 READS_AFTER = {"comments": "questions"}
 ROUTINE_INTERVAL = timedelta(minutes=30)
+QUOTA_READ_TIMEOUT_SECONDS = 10
 LEAD_HANDOFF_COMPACTIONS = 6
 LEAD_HANDOFF_AGE = timedelta(days=2)
 LEAD_HANDOFF_INTERVAL = timedelta(hours=3)
@@ -551,6 +554,7 @@ def digest(sources: dict[str, dict], *, full: bool = False, roles: tuple[str, ..
         lines.append(f"MENTION {pointer(row)} (untrusted)")
     for row in sources.get("watch", {}).get("notices", []):
         lines.append(f"WATCH {pointer(row)} (untrusted notification)")
+    lines.extend(f"QUOTA {line}" for line in (sources.get("quota", {}).get("text") or "").splitlines())
     lines.append(
         f"LOAD sessions={len(sessions)} candidates={selection.get('candidate_count', 0)} host={','.join(f'{value:.1f}' for value in os.getloadavg())}"
     )
@@ -659,7 +663,17 @@ def build_readers(args: argparse.Namespace, watch: dict) -> dict[str, Callable[[
             result["ok"] = result["ok"] and not result.get("routing_errors")
         return result
 
+    def quota() -> dict:
+        try:
+            command = account_choice.load_config()["snapshot_command"]
+        except ValueError as error:
+            return {"ok": True, "text": f"unavailable: {error}"}
+        snapshot, problem = account_choice.read_snapshot(command, timeout=QUOTA_READ_TIMEOUT_SECONDS)
+        note = quota_note.from_snapshot(snapshot)
+        return {"ok": True, "text": quota_note.show(note) if note else f"unavailable: {problem or 'no quota note in the snapshot'}"}
+
     return {
+        "quota": quota,
         "next": lambda: staffing(args.owner, ledger=args.ledger),
         "sessions": lambda: compact_check.report(args.ledger, args.capacity_state),
         "questions": questions,
