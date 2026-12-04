@@ -66,6 +66,5 @@ rule above, not a reason to drop inspection.
 
 ## Milestones
 
-- `Catalog under 250,000 lines` proves the catalog is under 250,000 lines of
-  code, tests and docs by December 5, 2026, with the journey above still
-  passing on both harnesses; ends if a cut breaks a journey step twice.
+None. The catalog is frozen while Agent Catalog rebuilds it
+([direction#195](https://github.com/cbusillo/direction/issues/195)).
