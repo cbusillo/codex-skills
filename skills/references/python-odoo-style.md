@@ -237,6 +237,10 @@ unclear code stand by explaining it.
 - PyCharm inspection is the cleanup list. Leave touched files with no
   actionable warnings. Fix the cause before you add a `noinspection`.
 - Follow the [shared test rules](../../instructions/global.md#tests).
+- Test Odoo code with Odoo's test runner. Test everything else with pytest,
+  using `--import-mode=importlib`, so test folders need no `__init__.py`.
+  Write plain `assert` and keep fixtures in the test file unless several files
+  share them; prefer a plain helper function to a `conftest.py` chain.
 - Where the repository provides the shared `test_support` addon, keep it
   generic and put addon-specific fixtures in the addon's `tests/fixtures/`.
   An addon that wants a curated test API gets one small
