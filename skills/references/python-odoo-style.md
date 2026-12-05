@@ -197,10 +197,11 @@ unclear code stand by explaining it.
   `readonly`, `required`, and `column_invisible` expressions; `attrs` and
   `states` fail validation.
 - Import another addon as `odoo.addons.<addon>` only when it is a manifest
-  dependency. Inside an addon, use `from . import` for the same package and
-  `odoo.addons.<addon>` to reach a parent or sibling package, as Odoo's own
-  addons do; never `from ..` (Ruff `TID252`). Versioned migration scripts are
-  the exception: Odoo loads them as standalone modules.
+  dependency. Inside an addon, use single-dot relative imports for the same
+  package and `odoo.addons.<addon>` to reach a parent or sibling package, as
+  Odoo's own addons do; never `from ..` (Ruff `TID252`). Versioned migration
+  scripts use only absolute imports, because Odoo loads them as standalone
+  modules without a package.
 - New relational fields use Odoo's `_id`/`_ids` convention (Odoo 19 coding
   guidelines); existing fields are not renamed, because renames need
   migrations and break other modules.
@@ -226,7 +227,7 @@ unclear code stand by explaining it.
   `uv run <catalog>/scripts/check_new_comments.py --repo <repository> --base origin/main`.
 - Run `uv run ruff format` and `uv run ruff check --fix`. Where a repository
   sets no Ruff configuration, use line length 133, select `ANN`, `UP`, `B`,
-  `I`, `G`, `BLE`, and `S608`, and ignore `D`, `UP037`, which would strip the
+  `I`, `G`, `BLE`, `S608`, and `TID252`, and ignore `D`, `UP037`, which would strip the
   quotes from the PyCharm types, and `ANN401`, which rejects the `Any` that
   `**kwargs` and Odoo overrides need. House rule: the repositories already
   format at 133.
