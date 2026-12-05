@@ -197,8 +197,10 @@ unclear code stand by explaining it.
   `readonly`, `required`, and `column_invisible` expressions; `attrs` and
   `states` fail validation.
 - Import another addon as `odoo.addons.<addon>` only when it is a manifest
-  dependency. Inside an addon, use relative imports. Versioned migration
-  scripts are the exception: Odoo loads them as standalone modules.
+  dependency. Inside an addon, use `from . import` for the same package and
+  `odoo.addons.<addon>` to reach a parent or sibling package, as Odoo's own
+  addons do; never `from ..` (Ruff `TID252`). Versioned migration scripts are
+  the exception: Odoo loads them as standalone modules.
 - New relational fields use Odoo's `_id`/`_ids` convention (Odoo 19 coding
   guidelines); existing fields are not renamed, because renames need
   migrations and break other modules.
