@@ -476,12 +476,16 @@ def session_reminder(marker: dict[str, object], now: dt.datetime, checkout: Path
 
 
 def quota_reminder() -> str:
-    """The quota note for every session, not only Supervisors; nothing when Context Panel is unavailable."""
+    """The full quota note at every start, not only for Supervisors; nothing when Context Panel is unavailable.
+
+    A hook cannot trust an inherited session variable, so it records no per-session state.
+    """
     try:
         from skills.supervisor.scripts import account_choice, quota_note
         snapshot, _ = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"], timeout=QUOTA_READ_TIMEOUT)
-        return quota_note.show(quota_note.from_snapshot(snapshot)) or ""
-    except (ImportError, OSError, ValueError):
+        note = quota_note.from_snapshot(snapshot)
+        return note["full"] if note else ""
+    except (ImportError, OSError, ValueError, RuntimeError):
         return ""
 
 

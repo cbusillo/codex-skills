@@ -57,28 +57,37 @@ class CatalogServiceReminderTests(unittest.TestCase):
 class QuotaReminderTests(unittest.TestCase):
     """Every session start carries the quota note; agents that never run the chooser still see spare quota."""
 
-    def start(self, snapshot: object) -> str:
+    def start(self, snapshot: object = None, config_error: Exception | None = None) -> tuple[str, mock.Mock]:
         sys.path.insert(0, str(HOOK.parents[1]))
         from skills.supervisor.scripts import account_choice
         output = io.StringIO()
-        with (mock.patch.object(account_choice, "load_config", return_value={"snapshot_command": ["fixture"], "accounts": []}),
-              mock.patch.object(account_choice, "read_snapshot", return_value=snapshot),
-              mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": "", "CODEX_SESSION_ID": ""}),
+        config = {"snapshot_command": ["fixture"], "accounts": []}
+        with (mock.patch.object(account_choice, "load_config", return_value=config, side_effect=config_error),
+              mock.patch.object(account_choice, "read_snapshot", return_value=snapshot) as read,
+              mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "inherited-session"}),
               mock.patch.object(hook, "marker_path", return_value=MARKER),
               mock.patch.object(hook, "direction_root", return_value=None),
               mock.patch.object(hook, "session_reminder", return_value=""),
-              mock.patch.object(hook, "memory_reminder", return_value=""),
+              mock.patch.object(hook, "memory_reminder", return_value="fixture memory reminder"),
               mock.patch.object(hook, "agent_tools_warning", return_value=""),
               contextlib.redirect_stdout(output)):
             self.assertEqual(hook.main(), 0)
-        return output.getvalue()
+        return output.getvalue(), read
 
-    def test_startup_prints_the_quota_note(self) -> None:
+    def test_every_start_prints_the_full_note_within_the_start_budget(self) -> None:
         note = {"signature": "s1", "full": "Quota guide: fixture spare", "brief": "fixture brief"}
-        self.assertIn("Quota guide: fixture spare", self.start(({"answers": {"quotaNote": note}}, None)))
+        first, read = self.start(({"answers": {"quotaNote": note}}, None))
+        second, _ = self.start(({"answers": {"quotaNote": note}}, None))
+        for output in (first, second):
+            self.assertIn("Quota guide: fixture spare", output)
+            self.assertNotIn("fixture brief", output)
+        self.assertEqual(read.call_args.kwargs["timeout"], hook.QUOTA_READ_TIMEOUT)
 
-    def test_unavailable_context_panel_prints_nothing_about_quota(self) -> None:
-        self.assertNotIn("quota", self.start((None, "snapshot command could not run (OSError)")).lower())
+    def test_unavailable_or_broken_quota_reading_leaves_the_rest_of_the_start(self) -> None:
+        for snapshot, error in (((None, "snapshot command could not run (OSError)"), None), (None, RuntimeError("bad home"))):
+            output, _ = self.start(snapshot, error)
+            self.assertNotIn("quota", output.lower())
+            self.assertIn("fixture memory reminder", output)
 
 
 class AgentToolsReminderTests(unittest.TestCase):
