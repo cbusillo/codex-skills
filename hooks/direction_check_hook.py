@@ -30,7 +30,6 @@ GH_READER = Path(__file__).resolve().parents[1] / "skills" / "github" / "scripts
 OVERALL_REPO = "direction"
 OVERALL_READ_TIMEOUT = 6
 RUNTIME_CATCHUP_TIMEOUT = 5
-# Context Panel answers in about a second; a slow read must not hold up the session.
 QUOTA_READ_TIMEOUT = 5
 # Test seam: fixtures under a loaded parallel gate need more than the session budget.
 RUNTIME_CATCHUP_TIMEOUT_ENV = "DIRECTION_RUNTIME_CATCHUP_TIMEOUT"
@@ -482,7 +481,7 @@ def quota_reminder() -> str:
         from skills.supervisor.scripts import account_choice, quota_note
         snapshot, _ = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"], timeout=QUOTA_READ_TIMEOUT)
         return quota_note.show(quota_note.from_snapshot(snapshot)) or ""
-    except (ImportError, OSError, ValueError):  # a bad config or missing helper must not hide the rest of the start
+    except (ImportError, OSError, ValueError):
         return ""
 
 
