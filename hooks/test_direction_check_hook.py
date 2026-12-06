@@ -54,6 +54,33 @@ class CatalogServiceReminderTests(unittest.TestCase):
         self.assertIn("fixture stopped service", output.getvalue())
 
 
+class QuotaReminderTests(unittest.TestCase):
+    """Every session start carries the quota note; agents that never run the chooser still see spare quota."""
+
+    def start(self, snapshot: object) -> str:
+        sys.path.insert(0, str(HOOK.parents[1]))
+        from skills.supervisor.scripts import account_choice
+        output = io.StringIO()
+        with (mock.patch.object(account_choice, "load_config", return_value={"snapshot_command": ["fixture"], "accounts": []}),
+              mock.patch.object(account_choice, "read_snapshot", return_value=snapshot),
+              mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": "", "CODEX_SESSION_ID": ""}),
+              mock.patch.object(hook, "marker_path", return_value=MARKER),
+              mock.patch.object(hook, "direction_root", return_value=None),
+              mock.patch.object(hook, "session_reminder", return_value=""),
+              mock.patch.object(hook, "memory_reminder", return_value=""),
+              mock.patch.object(hook, "agent_tools_warning", return_value=""),
+              contextlib.redirect_stdout(output)):
+            self.assertEqual(hook.main(), 0)
+        return output.getvalue()
+
+    def test_startup_prints_the_quota_note(self) -> None:
+        note = {"signature": "s1", "full": "Quota guide: fixture spare", "brief": "fixture brief"}
+        self.assertIn("Quota guide: fixture spare", self.start(({"answers": {"quotaNote": note}}, None)))
+
+    def test_unavailable_context_panel_prints_nothing_about_quota(self) -> None:
+        self.assertNotIn("quota", self.start((None, "snapshot command could not run (OSError)")).lower())
+
+
 class AgentToolsReminderTests(unittest.TestCase):
     def test_tool_checker_exceptions_do_not_escape_startup(self):
         with tempfile.TemporaryDirectory() as folder:
