@@ -30,6 +30,7 @@ GH_READER = Path(__file__).resolve().parents[1] / "skills" / "github" / "scripts
 OVERALL_REPO = "direction"
 OVERALL_READ_TIMEOUT = 6
 RUNTIME_CATCHUP_TIMEOUT = 5
+QUOTA_READ_TIMEOUT = 5
 # Test seam: fixtures under a loaded parallel gate need more than the session budget.
 RUNTIME_CATCHUP_TIMEOUT_ENV = "DIRECTION_RUNTIME_CATCHUP_TIMEOUT"
 # The shared records: issues in OWNER/direction that direction_mark.py keeps current.
@@ -474,6 +475,20 @@ def session_reminder(marker: dict[str, object], now: dt.datetime, checkout: Path
     return reminder(with_shared_records(marker, now, owner), now, path, owner)
 
 
+def quota_reminder() -> str:
+    """The full quota note at every start, not only for Supervisors; nothing when Context Panel is unavailable.
+
+    A hook cannot trust an inherited session variable, so it records no per-session state.
+    """
+    try:
+        from skills.supervisor.scripts import account_choice, quota_note
+        snapshot, _ = account_choice.read_snapshot(account_choice.load_config()["snapshot_command"], timeout=QUOTA_READ_TIMEOUT)
+        note = quota_note.from_snapshot(snapshot)
+        return note["full"] if note else ""
+    except (ImportError, OSError, ValueError, RuntimeError):
+        return ""
+
+
 def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime_catchup: bool = False,
          turn: bool = False) -> int:
     if turn:
@@ -509,6 +524,9 @@ def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime
                 print(catalog_line, flush=True)
         except (ImportError, OSError):
             pass
+        quota_line = quota_reminder()
+        if quota_line:
+            print(quota_line, flush=True)
         path = marker_path()
         marker = read_marker(path)
         root = direction_root(Path.cwd())

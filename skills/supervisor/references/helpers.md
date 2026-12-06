@@ -2004,7 +2004,8 @@ An unknown target is null. Credit workload, when measured separately, is a multi
 It also carries Context Panel's quota note for every provider: which have spare quota to pull
 worthwhile work forward onto, which are on pace and which run short. Each session gets the full
 note when a provider's state changed or a day passed, and a self-contained line otherwise; the
-routine check shows the same note as `QUOTA` lines. A launcher that starts sessions outside
+routine check shows the same note as `QUOTA` lines, and the session-start hook prints it to
+every session on both harnesses, staying quiet when Context Panel is unavailable. A launcher that starts sessions outside
 `iterm_tab.py` adds `--record-launch` so Context Panel counts its launches.
 For a capacity report or to explain a choice, use `--details`. Read the selected ranking entry,
 its reserve and deadlines, and the five-hour and weekly windows' remaining fraction, reset and
