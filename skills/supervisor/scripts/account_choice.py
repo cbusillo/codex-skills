@@ -688,8 +688,11 @@ def account_summary(account: dict, *, pace: bool = False, shared: bool = True) -
     windows = (window for group in (account.get("window_capacity") or {}).values() for window in group or ())
     limited_reading = account.get("state") in {"stale", "unavailable"} or any(
         window.get("assumption") or window.get("remaining_fraction") == 0 for window in windows)
-    if (pace or limited_reading) and entry.get("notes"):
-        result["notes"] = entry["notes"]
+    notes = entry.get("notes") or []
+    if not (pace or limited_reading):
+        notes = [note for note in notes if isinstance(note, str) and " is getting a different Codex prompt for " in note]
+    if notes:
+        result["notes"] = notes
     warnings = (account.get("tools") or {}).get("warnings")
     if warnings:
         result["warnings"] = warnings
