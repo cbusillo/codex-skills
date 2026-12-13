@@ -1617,6 +1617,28 @@ class AccountChoiceTests(unittest.TestCase):
         self.assertNotIn("window_capacity", result["account"])
         self.assertIn("window_capacity", receipt["account"])
 
+    def test_compact_launch_relays_only_the_selected_accounts_changed_prompt_note(self) -> None:
+        snapshot = self.snapshot("openai")
+        main, spare = snapshot["accounts"]
+        note = "spare is getting a different Codex prompt for Sol 6.2. Watch its first turn."
+        other_entry = {"accountID": main["id"], "notes": [note.replace("spare", "main")]}
+        config = accounts_config(ACCOUNTS_TOML.replace("anthropic", "openai").replace("CLAUDE_CONFIG_DIR", "CODEX_HOME"))
+        args = argparse.Namespace(command="new", details=False)
+        for prompt_status, notes, expected_notes in (
+            ("usual", {"notes": ["Routine quota note"]}, None),
+            ("unknown", {}, None),
+            ("changed", {"notes": ["Routine quota note", note]}, [note]),
+        ):
+            with self.subTest(prompt_status=prompt_status):
+                snapshot["ranking"][0]["entries"] = [other_entry, {"accountID": spare["id"], **notes}]
+                choice = account_choice.choose("openai", config, snapshot, None, now=NOW)
+                receipt = {"ledger_recorded": True, "account": account_choice.public(choice)}
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    iterm_tab.print_terminal_result(args, receipt)
+                account = json.loads(out.getvalue())["account"]
+                self.assertEqual(account["name"], "spare")
+                self.assertEqual(account.get("notes"), expected_notes)
+
     def test_report_passes_banked_reset_summary_through_unchanged(self) -> None:
         snapshot = self.snapshot()
         summary = {"availableCount": 3, "earliestKnownExpiry": "2026-11-04T07:00:00Z",
