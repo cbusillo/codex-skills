@@ -15,7 +15,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from launchplane_release_request import COMMAND, RECOVERY, REQUEST_SOURCE, REVIEW_PAGE
+from launchplane_release_request import COMMAND, RECOVERY, REQUEST_SOURCE, REVIEW_PAGE, TIMEOUT_SECONDS
 from test_launchplane_helpers import _product_profile_response
 from test_launchplane_helpers import write_action as h
 
@@ -322,6 +322,7 @@ def test_request_binds_the_reviewed_digest_decision_and_key() -> None:
     call = posts[0].kwargs
     assert call["path"] == h.helper_command_path(COMMAND)
     assert call["idempotency_key"] == OPERATION_KEY
+    assert call["timeout"] == TIMEOUT_SECONDS
     assert call["body"] == {
         "product": "site",
         "checklist_digest": DIGEST,

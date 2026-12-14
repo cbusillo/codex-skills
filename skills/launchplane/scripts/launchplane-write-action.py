@@ -11706,7 +11706,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--timeout", type=float, default=argparse.SUPPRESS,
         help=(f"HTTP timeout seconds (testing replacement resources: {testing_resources_timeout:g}; "
               "operation path checks: 300; disposable lane collect: 240; promotion status, Dokploy inventory "
-              "and other disposable lane commands: 30; controller: 180; other commands: 10)."),
+              "and other disposable lane commands: 30; controller and release requests: 180; other commands: 10)."),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     from launchplane_preview_observation import add_parser as add_observation_parser
@@ -12453,17 +12453,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     import launchplane_website_indexing
     import launchplane_inventory_readback
     import launchplane_preview_observation
+    import launchplane_release_request
     from launchplane_disposable_lane import TIMEOUTS as disposable_lane_timeouts
     args.timeout = getattr(
         args, "timeout",
         launchplane_inventory_readback.TIMEOUT_SECONDS if args.command in {launchplane_inventory_readback.COMMAND, launchplane_preview_observation.COMMAND}
         else launchplane_website_indexing.TIMEOUT_SECONDS if args.command in launchplane_website_indexing.COMMANDS
+        else launchplane_release_request.TIMEOUT_SECONDS if args.command in launchplane_release_request.COMMANDS
         else disposable_lane_timeouts[args.command] if args.command in disposable_lane_timeouts
         else PREFLIGHT_TIMEOUT_SECONDS if args.command == PREFLIGHT
         else testing_resources_timeout if args.command.startswith("testing-replacement-resources-")
         else OPERATION_PATH_CHECK_TIMEOUT_SECONDS if args.command == "path-check" and args.intent is not None
         else 180.0 if args.command == "merge-train-controller-run-once"
-        else 30.0 if args.command in {"product-promotion-status-read", "dokploy-inventory-read", "release-request"} else 10.0,
+        else 30.0 if args.command in {"product-promotion-status-read", "dokploy-inventory-read"} else 10.0,
     )
     return args
 

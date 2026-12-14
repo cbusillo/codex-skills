@@ -17,6 +17,7 @@ from typing import Any, BinaryIO, NamedTuple
 
 COMMAND = "release-request"
 COMMANDS = frozenset({COMMAND})
+TIMEOUT_SECONDS = 180.0
 PROFILE_READ = "product-profile-read"
 REVIEW_READ = "release-review-read"
 REVIEW_PAGE = "/ui/owner-review"
