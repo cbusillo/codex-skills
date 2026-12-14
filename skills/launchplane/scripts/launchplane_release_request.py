@@ -17,8 +17,6 @@ from typing import Any, BinaryIO, NamedTuple
 
 COMMAND = "release-request"
 COMMANDS = frozenset({COMMAND})
-# The request route posts the Client invitation before it replies: three review
-# compiles plus GitHub reads took 78 seconds for a seven-change OPW release.
 TIMEOUT_SECONDS = 180.0
 PROFILE_READ = "product-profile-read"
 REVIEW_READ = "release-review-read"
