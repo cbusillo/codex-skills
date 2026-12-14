@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "tomlkit==0.15.2",
+#     "tomlkit==0.15.3",
 # ]
 # ///
 """Render both hosts' global instructions from one catalog source bundle.

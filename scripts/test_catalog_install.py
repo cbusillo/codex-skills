@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "tomlkit==0.15.2",
+#     "tomlkit==0.15.3",
 # ]
 # ///
 """Install and update behavior against fixture homes and real local Git remotes."""

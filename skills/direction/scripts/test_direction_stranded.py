@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["PyYAML==6.0.3"]
+# dependencies = ["PyYAML==6.0.4"]
 # ///
 """Replay the week's stranded records and bounded read failures offline."""
 import base64

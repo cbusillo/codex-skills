@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "tomlkit==0.15.2",
+#     "tomlkit==0.15.3",
 # ]
 # ///
 """Global instructions preserve private sections and existing files on adoption."""

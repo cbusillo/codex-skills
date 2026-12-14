@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["zstandard==0.25.0"]
+# dependencies = ["zstandard==0.26.0"]
 # ///
 """Search local session messages; exact private evidence, never policy authority."""
 

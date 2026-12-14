@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "PyYAML==6.0.3",
+#     "PyYAML==6.0.4",
 # ]
 # ///
 """Offline integration tests using executable synthetic Codex hosts; no inference."""

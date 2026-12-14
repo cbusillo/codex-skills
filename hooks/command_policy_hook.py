@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "PyYAML==6.0.3",
+#     "PyYAML==6.0.4",
 # ]
 # ///
 """Apply skill command policies to a supported host's shell command before it runs.

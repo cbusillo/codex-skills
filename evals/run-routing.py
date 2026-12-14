@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "PyYAML==6.0.3",
+#     "PyYAML==6.0.4",
 # ]
 # ///
 """Run the plugin's routing prompts on a real CLI with operational shell calls blocked.

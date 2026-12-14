@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["PyYAML==6.0.3"]
+# dependencies = ["PyYAML==6.0.4"]
 # ///
 """Offline replay of NEXTSHADOW-D1's selection and reference disagreements."""
 from __future__ import annotations

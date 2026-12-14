@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "PyYAML==6.0.3",
+#     "PyYAML==6.0.4",
 # ]
 # ///
 """Validate trusted GitHub Actions sources and immutable references."""

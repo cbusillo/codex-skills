@@ -2,9 +2,9 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "iterm2==2.30",
+#     "iterm2==2.33",
 #     "websockets==17.4",
-#     "zstandard==0.25.0",
+#     "zstandard==0.26.0",
 # ]
 # ///
 """Target iTerm or tmux sessions by exact identity; separate text and Return sends."""

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "packaging==26.3",
+#     "packaging==26.4",
 # ]
 # ///
 """Focused tests for validate_execution_environment.py."""

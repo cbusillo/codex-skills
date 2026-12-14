@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.13"
 # dependencies = [
-#     "PyYAML==6.0.3",
+#     "PyYAML==6.0.4",
 # ]
 # ///
 """Read-only GitHub work rollup collector and renderer."""
