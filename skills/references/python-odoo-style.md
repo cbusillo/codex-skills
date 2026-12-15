@@ -166,7 +166,7 @@ unclear code stand by explaining it.
   repository has them (including `test_support`); OCA; then other maintained
   open-source addons. In the pull request, name what you reused, or why
   nothing fit. Where shared addons exist, a piece more than one product needs
-  goes there, through their owner, not into one product.
+  goes there, not into one product.
 
 ## Odoo 19
 - `self` is a recordset of any size in computes, onchanges, constraints and
