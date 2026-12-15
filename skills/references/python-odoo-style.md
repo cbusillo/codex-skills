@@ -161,6 +161,11 @@ unclear code stand by explaining it.
 
 ## Odoo 19
 
+- Before adding a model, field, view, fixture or helper, look for it first
+  in Odoo itself, then your shared addons (including `test_support`), then
+  OCA and other maintained addons, and build your own last. In the pull
+  request, name what you reused, or why nothing fit. A piece more than one
+  product needs belongs in the shared addons, not in one product.
 - `self` is a recordset of any size in computes, onchanges, constraints and
   actions. Inside `for record in self:`, read each record's fields through
   `record` and assign them there, never through `self`, and never with
