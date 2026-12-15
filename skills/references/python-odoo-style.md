@@ -159,13 +159,16 @@ unclear code stand by explaining it.
   `fields.Datetime.context_timestamp(record, value)` only where the server
   renders the text itself, and never write that result back.
 
-## Odoo 19
+## Reuse Before You Build In Odoo
 
-- Before adding a model, field, view, fixture or helper, look for it first
-  in Odoo itself, then your shared addons (including `test_support`), then
-  OCA and other maintained addons, and build your own last. In the pull
-  request, name what you reused, or why nothing fit. A piece more than one
-  product needs belongs in the shared addons, not in one product.
+- Before adding a model, field, view, fixture or helper, look for it in this
+  order and build your own last: Odoo itself; your shared addons, where the
+  repository has them (including `test_support`); OCA; then other maintained
+  open-source addons. In the pull request, name what you reused, or why
+  nothing fit. Where shared addons exist, a piece more than one product needs
+  goes there, through their owner, not into one product.
+
+## Odoo 19
 - `self` is a recordset of any size in computes, onchanges, constraints and
   actions. Inside `for record in self:`, read each record's fields through
   `record` and assign them there, never through `self`, and never with
