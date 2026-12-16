@@ -53,6 +53,11 @@ def includes_repository(metadata: dict[str, Any], *, include_archived: bool = Fa
     return include_archived or archived is not True
 
 
+def is_frozen(metadata: dict[str, Any]) -> bool:
+    topics = metadata.get("topics")
+    return isinstance(topics, list) and "frozen" in topics
+
+
 def filter_named_repositories(
     names: Iterable[str],
     read_metadata: Callable[[str], dict[str, Any]],

@@ -2333,6 +2333,11 @@ still returns `live_breakage_unread` or `work_graph_unread`; successful partial
 answers recommend `review_partial_coverage`. Explicit milestone selection reads
 its Track graph without inventorying unrelated repositories or PRs.
 
+The GitHub repository topic `frozen` keeps ordinary work out of global and
+repository-local `next`. Discovery reports the repository as frozen and the
+existing live-breakage label still admits incident work. Remove the topic to
+resume ordinary selection. `--include-archived` applies to GitHub archives.
+
 Global next and the direction audit consume the same native graph and discussion
 reading functions. The milestone summary includes every Track, source decision
 links and explicit unread status. A weekly audit shares one invocation cache from

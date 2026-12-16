@@ -112,10 +112,22 @@ def fixture_search_query(reader: Any, document: str, **_kwargs: Any) -> dict[str
 
 def test_recorded_graph_selection_and_request_savings():
     fixture = json.loads(FIXTURE.read_text())
-    reader = reader_for(fixture)
-    rows = graph.planning_graph(reader, "owner/repo", limit=20, page_size=20)
+    repo = "owner/repo"
+    fixture["data"]["repository"].update(nameWithOwner=repo, isArchived=False)
+
+    def respond_to_topic_selection(query: str, _variables: dict[str, Any], **_kwargs: Any) -> github_api.ApiResult:
+        body = copy.deepcopy(fixture)
+        if "repositoryTopics" in query:
+            body["data"]["repository"]["repositoryTopics"] = {"nodes": [{"topic": {"name": "frozen"}}]}
+        return github_api.ApiResult(ok=True, status=200, body=body)
+
+    reader = Mock()
+    reader.graphql_json.side_effect = respond_to_topic_selection
+    metadata: dict[str, dict[str, Any]] = {}
+    rows = graph.planning_graph(reader, repo, limit=20, page_size=20, metadata=metadata)
     assert len(rows) == 20
     plan = load_plan()
+    assert plan.next_repository_exclusion(metadata[repo], include_archived=False) == "frozen"
     rest_record = json.loads(
         FIXTURE.with_name("planning_rest_relationships.json").read_text()
     )
@@ -965,6 +977,7 @@ def test_milestone_next_still_reports_unlisted_inbound_blockers() -> None:
     vars(plan)["BATCH_READ_CONTEXT"]["diagnostics"] = {"actor": "fixture-reader"}
     with (
         mock_attribute(plan, "read_planning_graph", return_value=[root]),
+        mock_attribute(plan, "api_json", return_value=("fixture-reader", {"archived": False, "topics": []})),
         mock_attribute(plan, "read_planning_inventory", return_value=("fixture-reader", [root, gate])),
         mock_attribute(
             plan.github_milestone_core, "show_milestone", return_value={"actor": "fixture-reader", "milestone": milestone}

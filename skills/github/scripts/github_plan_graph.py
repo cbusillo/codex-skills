@@ -515,6 +515,7 @@ def planning_graph(
     rows = []
     expected_total = None
     seen_numbers = set()
+    topics_selection = "repositoryTopics(first:20) { nodes { topic { name } } }" if metadata is not None else ""
     for page in range(100):
         selector = (
             f"issue:issueOrPullRequest(number:{number})"
@@ -546,7 +547,8 @@ def planning_graph(
         data = query_data(
             reader,
             f"query {{ repository(owner:{json.dumps(owner)}, name:{json.dumps(name)}) "
-            f"{{ nameWithOwner isArchived defaultBranchRef {{ name }} {selector} {{ {selection} }} }} rateLimit {{ cost remaining resetAt }} }}",
+            f"{{ nameWithOwner isArchived defaultBranchRef {{ name }} {topics_selection} "
+            f"{selector} {{ {selection} }} }} rateLimit {{ cost remaining resetAt }} }}",
             step=f"plan_graph_page_{page + 1}",
             root_path=("repository", "issue") if number is not None else ("repository", "issues"),
         )
@@ -558,6 +560,8 @@ def planning_graph(
                 "full_name": repository["nameWithOwner"],
                 "archived": repository["isArchived"],
                 "default_branch": (repository.get("defaultBranchRef") or {}).get("name"),
+                **({"topics": [row["topic"]["name"] for row in repository["repositoryTopics"]["nodes"]]}
+                   if "repositoryTopics" in repository else {}),
             }
         if number is not None:
             nodes, cursor = [repository["issue"]], None

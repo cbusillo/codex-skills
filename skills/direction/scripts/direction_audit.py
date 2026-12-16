@@ -1291,22 +1291,20 @@ def stale_wait_report(
     checked = 0
     checked_issues = []
     try:
-        repository = github_read.repository_disposition(read(f"repos/{repo}"))
+        repository = github_read.repository_disposition(read(f"repos/{repo}"), recognize_frozen=True)
     except AuditError:
         repository = github_read.repository_disposition(None)
     if repository["archived"] is None:
         errors.append({"source": "repository", "reason": "unavailable"})
-    if repository["archived"] is True:
-        frozen = [{"number": issue["number"], "title": issue.get("title"),
-                   "url": f"https://github.com/{repo}/issues/{issue['number']}"}
-                  for issue in issues if "pull_request" not in issue and issue.get("state", "open") == "open"]
-        return {"read_only": True, "complete": inventory_complete,
-                "repository": repository, "frozen_issues": frozen,
-                "checked": 0, "checked_issues": [], "items": [], "asks": [], "unavailable": [], "unresolved_references": [],
-                "inventory_complete": inventory_complete}
+    frozen = []
     for issue in issues:
         active = "pull_request" not in issue and issue.get("state", "open") == "open"
         number = issue["number"]
+        if github_direction_next.is_frozen_work(issue, repository):
+            if active:
+                frozen.append({"number": number, "title": issue.get("title"),
+                               "url": f"https://github.com/{repo}/issues/{number}"})
+            continue
         sections = github_direction_next.section_map(str(issue.get("body") or ""))
         status = next((text for title, text in sections.items() if title.casefold() == "current status"), "")
         if str(issue.get("state", "open")).casefold() == "open" and ("structured_wait" in issue or read_waits):
@@ -1445,8 +1443,8 @@ def stale_wait_report(
                             raise AuditError("unreadable wait pull")
                         landed = True
                         if pull.get("merged_at") and re.search(r"\b(?:land|landing)\b", normalized, re.I):
-                            repository = read(f"repos/{target_repo}")
-                            default_branch = repository.get("default_branch") if isinstance(repository, dict) else None
+                            target_repository = read(f"repos/{target_repo}")
+                            default_branch = target_repository.get("default_branch") if isinstance(target_repository, dict) else None
                             base_branch = (pull.get("base") or {}).get("ref")
                             if not default_branch or not base_branch:
                                 raise AuditError("unreadable landing destination")
@@ -1478,7 +1476,7 @@ def stale_wait_report(
                          "url": f"https://github.com/{repo}/issues/{number}", "evidence": evidence,
                          "review_required": True})
     return {"read_only": True, "complete": inventory_complete and not errors,
-            "repository": repository, "frozen_issues": [],
+            "repository": repository, "frozen_issues": frozen,
             "checked": checked, "checked_issues": checked_issues, "items": rows, "asks": asks, "unavailable": errors,
             "unresolved_references": unresolved,
             "inventory_complete": inventory_complete}

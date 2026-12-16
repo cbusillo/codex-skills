@@ -5342,7 +5342,7 @@ def next_dependabot_work(
         if not isinstance(repo, str) or repo.casefold() in seen:
             continue
         seen.add(repo.casefold())
-        if source.get("exclusion") in {"other_owner", "archived_or_disabled", "invalid_repository_inventory_entry", "empty_without_open_issues"}:
+        if source.get("exclusion") in {"other_owner", "archived_or_disabled", "frozen", "invalid_repository_inventory_entry", "empty_without_open_issues"}:
             continue
         context: dict[str, Any] = {"repo": repo}
         coverage["repositories"].append(context)
@@ -5453,6 +5453,20 @@ def next_output(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, 
             "output_detail": "full" if full else "compact"}
 
 
+def read_next_repository(repo: str) -> dict[str, Any]:
+    try:
+        return api_json("GET", f"/repos/{repo}", bucket="rest_core", failed_step="next_repository_scope")[1]
+    except PlanError as exc:
+        next_source_error(exc)
+        return {}
+
+
+def next_repository_exclusion(repository: dict[str, Any], *, include_archived: bool) -> str | None:
+    if repository.get("disabled") or not repository_scope.includes_repository(repository, include_archived=include_archived):
+        return "archived_or_disabled"
+    return "frozen" if repository_scope.is_frozen(repository) else None
+
+
 def cmd_next(args: argparse.Namespace) -> None:
     DECISION_DISCUSSIONS.clear()
     repo = default_repo(args.repo)
@@ -5519,16 +5533,27 @@ def cmd_next(args: argparse.Namespace) -> None:
             issue_only=True,
         )
     actor = page_actor or actor
+    repository = repository_metadata.get(repo, {})
+    if "topics" not in repository:
+        repository = read_next_repository(repo) or repository
+    if repository:
+        repository_metadata[repo] = repository
+    exclusion = next_repository_exclusion(repository, include_archived=getattr(args, "include_archived", False))
+    source = {"repo": repo, **({"exclusion": exclusion, "complete": True} if exclusion else {})}
     inbound_inventory = (page_actor, issues) if not args.milestone else None
     inventory_truncated = len(issues) > NEXT_PLAN_INVENTORY_LIMIT
     issues = issues[:NEXT_PLAN_INVENTORY_LIMIT]
     inventory_count = len(issues)
     inventory_issues = list(issues)
     agent = github_agent.running_agent(getattr(args, "agent", None))
+    eligible_issues: list[dict[str, Any]] = []
     routed_issues: list[dict[str, Any]] = []
     routing_excluded: list[dict[str, Any]] = []
     for issue in issues:
         issue["repo"] = repo
+        if exclusion == "archived_or_disabled" or (exclusion == "frozen" and not github_direction_next.is_live_breakage(issue)):
+            continue
+        eligible_issues.append(issue)
         mismatch = github_agent.exclusion(compact_list_issue(repo, issue), agent)
         if mismatch:
             routing_excluded.append(mismatch)
@@ -5610,8 +5635,8 @@ def cmd_next(args: argparse.Namespace) -> None:
         (candidates if disposition == "candidate" or triage else excluded).append(evaluated)
 
     wait_context = next_wait_context(
-        issues,
-        scan_limit=args.scan_limit,
+        inventory_issues if exclusion else issues,
+        scan_limit=None if exclusion else args.scan_limit,
         inventory_complete=not inventory_truncated and not scan_truncated,
         structured_waits=structured_waits,
         reference_records=inventory_issues,
@@ -5630,10 +5655,14 @@ def cmd_next(args: argparse.Namespace) -> None:
             ):
                 candidate.setdefault("notes", []).append("milestone_unlisted_from_direction")
     try:
-        inbound_actor, blocking_work_elsewhere, inbound_context = read_next_inbound_blockers(
-            repo, scan_limit=args.scan_limit, observed_inventory=inbound_inventory
-        )
-        actor = inbound_actor or actor
+        if exclusion == "archived_or_disabled":
+            blocking_work_elsewhere, inbound_context = [], {"complete": True, "exclusion": exclusion}
+        else:
+            inbound_actor, blocking_work_elsewhere, inbound_context = read_next_inbound_blockers(
+                repo, scan_limit=args.scan_limit,
+                observed_inventory=(page_actor, eligible_issues) if exclusion == "frozen" else inbound_inventory,
+            )
+            actor = inbound_actor or actor
     except PlanError as exc:
         blocking_work_elsewhere = []
         inbound_context = {"complete": False, "error": next_source_error(exc)}
@@ -5655,7 +5684,7 @@ def cmd_next(args: argparse.Namespace) -> None:
         notes.append("project_focus_truncated")
     if dependency_degraded_count:
         notes.append("dependency_reads_degraded")
-    dependabot = next_dependabot_work([{"repo": repo}], scan_limit=args.scan_limit, limit=args.limit, comment_limit=getattr(args, "comment_limit", None))
+    dependabot = next_dependabot_work([source], scan_limit=args.scan_limit, limit=args.limit, comment_limit=getattr(args, "comment_limit", None))
     queue_context = annotate_next_queue([*candidates, *decision_wait_items(excluded)], args)
     queue_result = project_local_queue(candidates, excluded)
     emit(next_output({
@@ -5686,11 +5715,12 @@ def cmd_next(args: argparse.Namespace) -> None:
         "truncated": inventory_truncated or scan_truncated,
         "inventory_count": inventory_count,
         "inventory_limit": NEXT_PLAN_INVENTORY_LIMIT,
+        **({"discovery_context": {"complete": not inventory_truncated, "repositories": [source]}} if exclusion else {}),
         **queue_result,
         "candidates": queue_result["candidates"][:args.limit],
         "available_candidates": queue_result["available_candidates"][:args.limit],
         "queue_context": queue_context,
-        "selection_coverage": github_next_queue.coverage(inventory_issues, [*issues, *routing_excluded], queue_result),
+        "selection_coverage": github_next_queue.coverage(eligible_issues, [*issues, *routing_excluded], queue_result),
         "stale_wait_report": {key: value for key, value in wait_context.items() if key != "references"},
         "running_agent": agent,
         "notes": notes,
@@ -5947,20 +5977,26 @@ def discover_direction_work(
             return {**source, "complete": False, "exclusion": "invalid_repository_inventory_entry"}, []
         if name.split("/")[0].casefold() != coverage["owner"].casefold():
             return {**source, "exclusion": "other_owner"}, []
-        if not repository_scope.includes_repository(repository, include_archived=getattr(args, "include_archived", False)) or repository.get("disabled"):
-            return {**source, "exclusion": "archived_or_disabled"}, []
+        exclusion = next_repository_exclusion(repository, include_archived=getattr(args, "include_archived", False))
+        if exclusion == "archived_or_disabled":
+            return {**source, "exclusion": exclusion}, []
+        issue_label = None
+        if exclusion == "frozen":
+            source["exclusion"] = exclusion
+            issue_label = github_direction_next.LIVE_BREAKAGE_LABEL
         try:
-            source["direction"] = load_direction(name)
+            if not issue_label:
+                source["direction"] = load_direction(name)
             reader = next_graph_reader(name)
             if reader is not None:
-                listed = github_next_inventory.read_repository(reader, name)
+                listed = github_next_inventory.read_repository(reader, name, issue_label=issue_label)
             else:
                 listed = []
                 if repository.get("has_issues") is not False:
                     _, listed = collect_paged_rest_items(f"/repos/{name}/issues",
-                        query={"state": "open", "sort": "created", "direction": "asc"},
-                        bucket="rest_core", step_prefix="next_discovered_issues")
-                if any(item.get("pull_request") for item in listed) or repository.get("has_issues") is False:
+                        query={"state": "open", "sort": "created", "direction": "asc", **({"labels": issue_label} if issue_label else {})},
+                        bucket="rest_core", step_prefix="next_discovered_issues", issue_only=bool(issue_label))
+                if not issue_label and (any(item.get("pull_request") for item in listed) or repository.get("has_issues") is False):
                     _, pulls = collect_paged_rest_items(f"/repos/{name}/pulls",
                         query={"state": "open", "sort": "created", "direction": "asc"},
                         bucket="rest_core", step_prefix="next_discovered_pulls")
@@ -6066,7 +6102,7 @@ def next_wait_context(
         if row.get("pull_request") and "merged_at" in row and "base" in row:
             cache[base.replace("/issues/", "/pulls/")] = cache[base]
         cache.update(github_work_graph.complete_issue_pages(row))
-        if row.get("_graph_repository"):
+        if "topics" in (row.get("_graph_repository") or {}):
             cache[github_next_reads.observation_key(f"/repos/{row['repo']}")] = row["_graph_repository"]
 
     for record in reference_records or []:
@@ -6175,8 +6211,9 @@ def next_wait_context(
         group_reports = dict(read_report(group) for group in groups.items())
     reference_paths = list(dict.fromkeys(
         f"repos/{reference['repo']}/issues/{reference['number']}"
-        for repo, items in groups.items() if group_reports[repo]["repository"]["archived"] is not True
+        for repo, items in groups.items()
         for item in items if str(item.get("state", "")).casefold() == "open"
+        and not github_direction_next.is_frozen_work(item, group_reports[repo]["repository"])
         for row in github_direction_next.waiting_records(
             {**compact_list_issue(repo, item), "plan_status": next_plan_status(item, {}),
              **({"structured_wait": known_waits[(repo.casefold(), item["number"])]}
@@ -6205,10 +6242,8 @@ def next_wait_context(
         complete &= report["complete"]
         repositories[repo] = report["repository"]
         frozen_issues.extend({**row, "repo": repo} for row in report["frozen_issues"])
-        if report["repository"]["archived"] is True:
-            continue
         for item in items:
-            if str(item.get("state", "")).casefold() != "open":
+            if str(item.get("state", "")).casefold() != "open" or github_direction_next.is_frozen_work(item, report["repository"]):
                 continue
             status = section_map(item.get("body") or "").get("Current Status", "")
             own = {**compact_list_issue(repo, item), "plan_status": next_plan_status(item, {})}
@@ -6376,6 +6411,8 @@ def direction_next(args: argparse.Namespace, repo: str) -> None:
     NEXT_READS.start_phase("repository_inventory")
     complete_inventory, inventory_context = discover_direction_work(repo, args) if scope is None else (
         [], {"complete": False, "exclusion": "explicit_milestone_scope"})
+    frozen_repositories = {source["repo"].casefold(): source.get("exclusion") == "frozen"
+                           for source in inventory_context.get("repositories", []) if isinstance(source.get("repo"), str)}
     NEXT_READS.start_phase("live_breakage_inventory")
     if NEXT_READS.inventory:
         incident_inventory = [item for item in complete_inventory if not item.get("pull_request") and github_direction_next.is_live_breakage(item)]
@@ -6609,11 +6646,25 @@ def direction_next(args: argparse.Namespace, repo: str) -> None:
                action="increase_scan_limit" if early_incidents["context"]["truncated"] else "review_live_breakage_paths",
                live_breakage_context=live_breakage_context, incident_context=early_incidents["context"])
     NEXT_READS.start_phase("milestone_graph")
+
+    def read_milestone_node(issue_repo: str, number: int) -> dict[str, Any]:
+        repo_key = issue_repo.casefold()
+        milestone_node = read_node(issue_repo, number)
+        raw = seeds.get((repo_key, number), milestone_node["item"])
+        if repo_key not in frozen_repositories:
+            metadata = raw.get("_graph_repository") or {}
+            if "topics" not in metadata:
+                metadata = read_next_repository(issue_repo)
+            frozen_repositories[repo_key] = repository_scope.is_frozen(metadata)
+        if frozen_repositories[repo_key] and not github_direction_next.is_live_breakage(milestone_node["item"]):
+            return {"item": {**compact_list_issue(issue_repo, raw), "exclusion": "frozen"}}
+        return milestone_node
+
     roots = [{
         **compact_list_issue(repo, item), "milestone": next_milestone_context(item),
     } for item in issues]
     ranked = github_direction_next.rank_direction_work(
-        roots, milestone_titles=titles, read_node=read_node,
+        roots, milestone_titles=titles, read_node=read_milestone_node,
         scan_limit=args.scan_limit, completed_milestone_titles=completed_titles,
         agent=github_agent.running_agent(getattr(args, "agent", None)),
         wait_milestone_titles=wait_titles,
@@ -6783,10 +6834,10 @@ def direction_next(args: argparse.Namespace, repo: str) -> None:
         incident_roots, read_node=read_incident_node, scan_limit=args.scan_limit,
         prefetch_nodes=prefetch_nodes if NEXT_READS.workers > 1 else None,
     )
-    incident_keys = {(item["repo"].casefold(), item["number"]) for item in incidents["items"]}
+    incident_paths = {(item["repo"].casefold(), item["number"]): item["incident_via"] for item in incidents["items"]}
     ranked["excluded"] = [item for item in ranked["excluded"] if not (
-        item.get("exclusion") == "outside_direction_tracks"
-        and (item["repo"].casefold(), item["number"]) in incident_keys)]
+        item.get("exclusion") in {"outside_direction_tracks", "frozen"}
+        and (item["repo"].casefold(), item["number"]) in incident_paths)]
     existing = {(item["repo"].casefold(), item["number"]): item
                 for item in [*ranked["candidates"], *ranked["excluded"], *discoveries]}
     for item in incidents["items"]:
@@ -6837,7 +6888,7 @@ def direction_next(args: argparse.Namespace, repo: str) -> None:
     pull_waits: list[dict[str, Any]] = [{**pull_sources[(item["repo"].casefold(), item["number"])], "structured_wait": item["queue"]["wait"]}
                                         for item in pull_items if (item.get("queue") or {}).get("wait")]
     wait_context = next_wait_context(
-        [*filter(None, map(seeds.get, evidence_keys)), *pull_waits],
+        [*({**seeds[key], "incident_via": incident_paths.get(key)} for key in evidence_keys if key in seeds), *pull_waits],
         scan_limit=args.scan_limit * 2 if args.scan_limit is not None else None,
         inventory_complete=candidate_coverage_complete,
         reference_repositories={item["repo"] for item in discovery.get("repositories", [])},
