@@ -5,8 +5,10 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 import unittest
+from functools import partial
 from typing import Any
 from unittest.mock import Mock, patch
 
@@ -293,31 +295,57 @@ class CompleteInventoryTests(unittest.TestCase):
         self.assertEqual(frozen_source["exclusion"], "frozen")
         self.assertEqual([row["number"] for row in rows if row["repo"] == "owner/frozen"], [incident["number"]])
 
-    def test_frozen_graphql_inventory_stays_complete_without_pull_requests(self) -> None:
+    def test_frozen_graphql_inventory_stays_complete_without_hiding_incident_prs(self) -> None:
         module = cli.load_module()
         repo = "owner/repo"
+        incident_label = module.github_direction_next.LIVE_BREAKAGE_LABEL
         incident = node(1)
         incident.update(
             assignees=connection([]),
             parent=None,
-            labels=connection([{"name": module.github_direction_next.LIVE_BREAKAGE_LABEL}]),
+            labels=connection([{"name": incident_label}]),
         )
+        ordinary = node(2)
+        ordinary.update(assignees=connection([]), parent=None)
         reader = Mock(actor="bot")
         repositories = [{"full_name": repo, "topics": ["frozen"]}]
+        pull = {"number": 3, "body": f"Closes #{incident['number']}", "html_url": f"https://github.com/{repo}/pull/3"}
+
+        def collect(path: str, **_kwargs: Any) -> tuple[str, list[dict[str, Any]]]:
+            payload = {"/installation/repositories": repositories, f"/repos/{repo}/pulls": [pull], f"/repos/{repo}/branches": []}
+            return "bot", payload[path]
+
+        def read_inventory(
+            open_incidents: list[dict[str, Any]], query: str, _variables: dict[str, Any], **_kwargs: Any,
+        ) -> github_api.ApiResult:
+            issues = open_incidents if f"labels:[{json.dumps(incident_label)}]" in query else [ordinary, *open_incidents]
+            repository = {"issues": connection(issues)}
+            if "pullRequests(" in query:
+                repository["pullRequests"] = connection([])
+            return github_api.ApiResult(ok=True, status=200, body={"data": {"repository": repository}})
+
         with patch.multiple(
             module,
-            collect_paged_rest_items=Mock(return_value=("bot", repositories)),
+            collect_paged_rest_items=collect,
             next_graph_reader=Mock(return_value=reader),
+            planning_read=lambda _repo, _key, _graph, read_rest: read_rest(),
+        ), patch.multiple(
+            module.github_identity, github_app_config=dict,
         ):
             for incidents in ([], [incident]):
-                with self.subTest(incident_count=len(incidents)):
-                    reader.graphql_json.return_value = github_api.ApiResult(
-                        ok=True, status=200, body={"data": {"repository": {"issues": connection(incidents)}}},
-                    )
+                with (
+                    self.subTest(incident_count=len(incidents)),
+                    module.github_next_reads.NextReads(workers=1, seconds=None) as reads,
+                    patch.object(module, "NEXT_READS", reads),
+                ):
+                    reader.graphql_json.side_effect = partial(read_inventory, incidents)
                     rows, coverage = module.real_discover_direction_work("owner/direction", cli.next_args())
                     self.assertTrue(coverage["complete"], coverage["repositories"])
                     self.assertEqual(coverage["repositories"][0]["exclusion"], "frozen")
                     self.assertEqual([row["number"] for row in rows], [row["number"] for row in incidents])
+                    ownership = module.read_queue_ownership(repo)
+                    self.assertTrue(ownership["complete"])
+                    self.assertEqual(ownership["pulls"], [pull])
 
     def test_paged_issue_and_pr_inventory_completes_nested_connections(self) -> None:
         first = node(1)

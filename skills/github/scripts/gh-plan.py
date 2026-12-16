@@ -6014,7 +6014,7 @@ def discover_direction_work(
                 *(item for item in issues if github_direction_next.is_live_breakage(item))]}.values())
             listed = [{**item, "repo": name} for item in [*issues, *pulls]]
             source.update(issue_count=len(issues), pull_request_count=len(pulls), truncated=truncated, complete=not truncated)
-            if NEXT_READS is not None:
+            if NEXT_READS is not None and not issue_label:
                 NEXT_READS.inventory[name.casefold()] = listed
                 for item in listed:
                     github_work_graph.publish_issue_pages(NEXT_READS, item, EXPECTED_ACTOR)
