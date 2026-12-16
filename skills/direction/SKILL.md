@@ -567,6 +567,8 @@ does not make the issue unread. Write cross-repository references as
 `repository.archived` and `repository.disposition`. Archived repositories return
 all inventoried open issue rows under `frozen_issues`, with no stale-reconciliation
 `items` or prerequisite reads; historical labels and waits remain untouched.
+A repository with the `frozen` topic reports ordinary issues the same way and
+still checks live-breakage issues.
 Missing or unavailable archive metadata is `unknown` and keeps `complete` false,
 while any independently established wait evidence remains visible. Global next's
 stale report carries these contexts in `repositories` and retains `frozen_issues`.

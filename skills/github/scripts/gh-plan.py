@@ -5543,11 +5543,6 @@ def cmd_next(args: argparse.Namespace) -> None:
     inbound_inventory = (page_actor, issues) if not args.milestone else None
     inventory_truncated = len(issues) > NEXT_PLAN_INVENTORY_LIMIT
     issues = issues[:NEXT_PLAN_INVENTORY_LIMIT]
-    if exclusion == "frozen" and inventory_truncated:
-        _, incidents = read_planning_inventory(repo, direction="asc", labels=[github_direction_next.LIVE_BREAKAGE_LABEL],
-            milestone=issue_query.get("milestone"), limit=NEXT_PLAN_INVENTORY_LIMIT + 1)
-        source["complete"] = len(incidents) <= NEXT_PLAN_INVENTORY_LIMIT
-        issues = list({item["number"]: item for item in [*issues, *incidents[:NEXT_PLAN_INVENTORY_LIMIT]]}.values())
     inventory_count = len(issues)
     inventory_issues = list(issues)
     agent = github_agent.running_agent(getattr(args, "agent", None))
@@ -5566,9 +5561,8 @@ def cmd_next(args: argparse.Namespace) -> None:
             routed_issues.append(issue)
     issues = routed_issues
     rank_next_candidates(issues, direction_milestones=direction_milestones)
-    scan_truncated = exclusion != "frozen" and len(issues) > args.scan_limit
-    if exclusion != "frozen":
-        issues = issues[: args.scan_limit]
+    scan_truncated = len(issues) > args.scan_limit
+    issues = issues[: args.scan_limit]
 
     project_actor, focus_by_url, focus_context = next_focus_context(repo, config)
     actor = actor or project_actor
@@ -5721,7 +5715,7 @@ def cmd_next(args: argparse.Namespace) -> None:
         "truncated": inventory_truncated or scan_truncated,
         "inventory_count": inventory_count,
         "inventory_limit": NEXT_PLAN_INVENTORY_LIMIT,
-        **({"discovery_context": {"complete": source["complete"], "repositories": [source]}} if exclusion else {}),
+        **({"discovery_context": {"complete": not inventory_truncated, "repositories": [source]}} if exclusion else {}),
         **queue_result,
         "candidates": queue_result["candidates"][:args.limit],
         "available_candidates": queue_result["available_candidates"][:args.limit],

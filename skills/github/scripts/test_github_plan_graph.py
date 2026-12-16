@@ -113,10 +113,16 @@ def fixture_search_query(reader: Any, document: str, **_kwargs: Any) -> dict[str
 def test_recorded_graph_selection_and_request_savings():
     fixture = json.loads(FIXTURE.read_text())
     repo = "owner/repo"
-    fixture["data"]["repository"].update(
-        nameWithOwner=repo, isArchived=False, repositoryTopics={"nodes": [{"topic": {"name": "frozen"}}]},
-    )
-    reader = reader_for(fixture)
+    fixture["data"]["repository"].update(nameWithOwner=repo, isArchived=False)
+
+    def respond_to_topic_selection(query: str, _variables: dict[str, Any], **_kwargs: Any) -> github_api.ApiResult:
+        body = copy.deepcopy(fixture)
+        if "repositoryTopics" in query:
+            body["data"]["repository"]["repositoryTopics"] = {"nodes": [{"topic": {"name": "frozen"}}]}
+        return github_api.ApiResult(ok=True, status=200, body=body)
+
+    reader = Mock()
+    reader.graphql_json.side_effect = respond_to_topic_selection
     metadata: dict[str, dict[str, Any]] = {}
     rows = graph.planning_graph(reader, repo, limit=20, page_size=20, metadata=metadata)
     assert len(rows) == 20
