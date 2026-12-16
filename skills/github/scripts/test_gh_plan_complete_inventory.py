@@ -203,7 +203,7 @@ class CompleteInventoryTests(unittest.TestCase):
                     return "bot", [{"full_name": name} for name in ("someone/direction", "someone/product", "someone/unavailable")]
                 return original(path, **kwargs)
 
-            def read_repository(_reader: Any, repo: str) -> list[dict]:
+            def read_repository(_reader: Any, repo: str, **_kwargs: Any) -> list[dict]:
                 if repo == "someone/unavailable":
                     raise module.github_read.GitHubReadShapeError("Pagination changed")
                 return [root] if repo.endswith("direction") else [leaf]
@@ -246,6 +246,7 @@ class CompleteInventoryTests(unittest.TestCase):
         module = cli.load_module()
         raw = cli.issue(7)
         raw.update(body="", user={"login": "owner"})
+        incident = cli.issue(9, labels=[module.github_direction_next.LIVE_BREAKAGE_LABEL])
         pull = {
             "repo": "owner/repo",
             "number": 8,
@@ -265,11 +266,16 @@ class CompleteInventoryTests(unittest.TestCase):
                     {"full_name": "owner/pr-only", "has_issues": False},
                     {"full_name": "other/repo"},
                     {"full_name": "owner/archive", "archived": True},
+                    {"full_name": "owner/frozen", "topics": ["frozen"]},
                 ]
             if path.endswith("/comments"):
                 return "bot", [{"id": 1, "body": "source status", "user": {"login": "owner"}}]
             if path == "/repos/owner/repo/issues":
                 return "bot", [raw, {**pull, "pull_request": {"url": pull["html_url"]}}]
+            if path == "/repos/owner/frozen/issues":
+                eligible = [raw, incident]
+                label = _kwargs["query"].get("labels")
+                return "bot", [row for row in eligible if not label or label in {entry["name"] for entry in row["labels"]}]
             if path.endswith("/pulls"):
                 return "bot", [pull]
             raise AssertionError(path)
@@ -283,7 +289,10 @@ class CompleteInventoryTests(unittest.TestCase):
         self.assertTrue(all(row["_graph_comments_complete"] for row in rows))
         self.assertFalse(any(path == "/repos/owner/pr-only/issues" for path in calls))
         self.assertEqual(next(row for row in rows if row["number"] == raw["number"])["_graph_comments"][0]["id"], 1)
-        self.assertEqual({row.get("exclusion") for row in coverage["repositories"]}, {None, "other_owner", "archived_or_disabled"})
+        frozen_source = next(row for row in coverage["repositories"] if row["repo"] == "owner/frozen")
+        self.assertEqual(frozen_source["exclusion"], "frozen")
+        self.assertEqual([row["number"] for row in rows if row["repo"] == "owner/frozen"], [incident["number"]])
+        self.assertNotIn("/repos/owner/frozen/pulls", calls)
 
     def test_paged_issue_and_pr_inventory_completes_nested_connections(self) -> None:
         first = node(1)

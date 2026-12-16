@@ -49,6 +49,10 @@ def is_live_breakage(issue: dict[str, Any]) -> bool:
     return bool(issue.get("incident_via")) or LIVE_BREAKAGE_LABEL in {name.casefold() for name in normalize_labels(issue.get("labels"))}
 
 
+def is_frozen_work(issue: dict[str, Any], repository: dict[str, Any]) -> bool:
+    return repository["archived"] is True or (repository["disposition"] == "frozen" and not is_live_breakage(issue))
+
+
 def discovery_scan(inventory: list[dict[str, Any]], scan_limit: int | None) -> list[dict[str, Any]]:
     incidents = [item for item in inventory if is_live_breakage(item)]
     ordinary = [item for item in inventory if not is_live_breakage(item)]
@@ -1293,7 +1297,7 @@ def rank_direction_work(
         reason = item.get("exclusion")
         blockers = node.get("blockers") or []
         children = node.get("children") or []
-        if reason in {"completed", "unknown_dependencies", "pull_request"}:
+        if reason in {"completed", "unknown_dependencies", "pull_request", "frozen"}:
             excluded.append(item)
             degraded += reason == "unknown_dependencies"
             if reason == "unknown_dependencies":

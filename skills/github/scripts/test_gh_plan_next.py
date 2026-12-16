@@ -3292,6 +3292,62 @@ def test_parallel_answer_diagnostics_read_one_source_and_keep_a_successful_snaps
     assert module.DECISION_DISCUSSIONS[("owner/repo", 21)]["complete"]
 
 
+def test_local_next_skips_frozen_work_but_keeps_incidents_and_restores_work_after_thaw() -> None:
+    module = load_module()
+    repo = "owner/repo"
+    ordinary = issue(1)
+    incident = issue(2, labels=[module.github_direction_next.LIVE_BREAKAGE_LABEL])
+    topics = ["frozen"]
+    repository = {"archived": False, "topics": topics}
+    module.api_json = Mock(return_value=("automation-gh", repository))
+
+    for frozen in (True, False):
+        if not frozen:
+            topics.clear()
+        with local_next_fixture(
+            module,
+            [ordinary, incident],
+            read_relationships=lambda *_args: ("automation-gh", relationships(), []),
+        ) as result:
+            module.cmd_next(next_args(repo=repo))
+
+        report = result["stale_wait_report"]
+        assert {row["number"] for row in result["candidates"]} == ({2} if frozen else {1, 2})
+        assert {row["number"] for row in report["frozen_issues"]} == ({1} if frozen else set())
+        assert 2 in {row["number"] for row in report["checked_issues"]}
+
+
+def test_global_next_does_not_restore_frozen_work_through_a_milestone_link() -> None:
+    source = load_module()
+    repo = "someone/product"
+    root = track("someone/direction", 1, "First")
+    ordinary = global_issue(repo, 2)
+    blocker = global_issue(repo, 3)
+    incident = global_issue(repo, 4, labels=[source.github_direction_next.LIVE_BREAKAGE_LABEL])
+    edges = {(root["repo"], 1): relationships(sub_issues=[ordinary, blocker]),
+             (repo, 4): relationships(blocked_by=[blocker])}
+
+    with global_fixture([root], [ordinary, blocker], edges, discovered=[incident]) as (module, result, _reads):
+        def discover(*_args: Any) -> tuple[list[dict], dict]:
+            return [incident], {"complete": True, "repositories": [{"repo": repo, "complete": True, "exclusion": "frozen"}]}
+
+        read = module.api_json
+
+        def read_frozen_repository(method: str, path: str, **kwargs: Any) -> Any:
+            if path == f"/repos/{repo}":
+                return "automation-gh", {"archived": False, "default_branch": "main", "topics": ["frozen"]}
+            return read(method, path, **kwargs)
+
+        module.discover_direction_work = discover
+        module.api_json = read_frozen_repository
+        module.cmd_next(next_args())
+
+    assert [row["number"] for row in result["candidates"]] == [blocker["number"]]
+    assert [step["number"] for step in result["candidates"][0]["incident_via"]] == [incident["number"], blocker["number"]]
+    assert {"repo": repo, "number": blocker["number"]} in result["stale_wait_report"]["checked_issues"]
+    assert next(row for row in result["excluded"] if row["number"] == ordinary["number"])["exclusion"] == "frozen"
+
+
 def main() -> None:
     tests = [test for name, test in globals().items() if name.startswith("test_") and callable(test)]
     for test in tests:

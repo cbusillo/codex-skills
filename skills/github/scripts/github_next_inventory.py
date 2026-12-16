@@ -101,9 +101,9 @@ def rest_record(node: dict[str, Any], *, kind: str) -> dict[str, Any]:
     }
 
 
-def read_repository(reader: github_read.GitHubReader, repo: str) -> list[dict[str, Any]]:
+def read_repository(reader: github_read.GitHubReader, repo: str, *, issue_label: str | None = None) -> list[dict[str, Any]]:
     owner, name = repo.split("/", 1)
-    cursors: dict[str, str | None] = {"issues": None, "pullRequests": None}
+    cursors: dict[str, str | None] = {"issues": None} if issue_label else {"issues": None, "pullRequests": None}
     totals: dict[str, int] = {}
     seen_cursors: dict[str, set[str]] = {field: set() for field in cursors}
     rows: dict[str, list[dict[str, Any]]] = {field: [] for field in cursors}
@@ -123,8 +123,9 @@ def read_repository(reader: github_read.GitHubReader, repo: str) -> list[dict[st
             if kind == "issue":
                 fields += " assignees(first:100) { totalCount nodes { login } pageInfo { hasNextPage endCursor } }"
             fields += " " + " ".join(connection(key, value) for key, value in connections.items() if key != "assignees")
+            label_filter = f"labels:[{json.dumps(issue_label)}]," if issue_label else ""
             selections.append(
-                f"{field}(states:[OPEN],first:{PAGE_SIZE},after:{json.dumps(cursor)},"
+                f"{field}(states:[OPEN],first:{PAGE_SIZE},after:{json.dumps(cursor)},{label_filter}"
                 f"orderBy:{{field:CREATED_AT,direction:ASC}}) {{ totalCount nodes {{ {fields} }} "
                 "pageInfo { hasNextPage endCursor } }"
             )
