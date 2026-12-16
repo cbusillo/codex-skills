@@ -5761,7 +5761,9 @@ def read_queue_ownership(repo: str) -> dict[str, Any]:
     observed: dict[str, Any] = {"complete": False, "coverage": {}}
     try:
         bound = None if NEXT_READS is not None else NEXT_PLAN_INVENTORY_LIMIT
-        inventory = NEXT_READS.inventory.get(repo.casefold()) if NEXT_READS is not None else None
+        repo_key = repo.casefold()
+        inventory = (NEXT_READS.inventory.get(repo_key)
+                     if NEXT_READS is not None and repo_key not in NEXT_READS.issue_only_repositories else None)
         pulls = [row for row in inventory if row.get("pull_request")] if inventory is not None else None
 
         def graph(reader: github_read.GitHubReader) -> dict[str, Any]:
@@ -6014,11 +6016,15 @@ def discover_direction_work(
                 *(item for item in issues if github_direction_next.is_live_breakage(item))]}.values())
             listed = [{**item, "repo": name} for item in [*issues, *pulls]]
             source.update(issue_count=len(issues), pull_request_count=len(pulls), truncated=truncated, complete=not truncated)
-            if NEXT_READS is not None and not issue_label:
-                NEXT_READS.inventory[name.casefold()] = listed
+            if NEXT_READS is not None:
+                repo_key = name.casefold()
+                NEXT_READS.inventory[repo_key] = listed
                 for item in listed:
                     github_work_graph.publish_issue_pages(NEXT_READS, item, EXPECTED_ACTOR)
                     NEXT_READS.publish(github_work_graph.issue_path(name, int(item["number"])), (EXPECTED_ACTOR, item))
+                if issue_label:
+                    NEXT_READS.issue_only_repositories.add(repo_key)
+                    return source, listed
                 query = {"state": "open", "sort": "created", "direction": "asc"}
                 for offset in range(0, len(pulls) + 1, 100):
                     path = path_with_query(f"/repos/{name}/pulls", {**query, "per_page": 100, "page": offset // 100 + 1})

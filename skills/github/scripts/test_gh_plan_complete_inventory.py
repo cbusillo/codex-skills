@@ -295,7 +295,7 @@ class CompleteInventoryTests(unittest.TestCase):
         self.assertEqual(frozen_source["exclusion"], "frozen")
         self.assertEqual([row["number"] for row in rows if row["repo"] == "owner/frozen"], [incident["number"]])
 
-    def test_frozen_graphql_inventory_stays_complete_without_hiding_incident_prs(self) -> None:
+    def test_frozen_graphql_inventory_preserves_coverage_and_incident_custody(self) -> None:
         module = cli.load_module()
         repo = "owner/repo"
         incident_label = module.github_direction_next.LIVE_BREAKAGE_LABEL
@@ -318,7 +318,7 @@ class CompleteInventoryTests(unittest.TestCase):
         def read_inventory(
             open_incidents: list[dict[str, Any]], query: str, _variables: dict[str, Any], **_kwargs: Any,
         ) -> github_api.ApiResult:
-            issues = open_incidents if f"labels:[{json.dumps(incident_label)}]" in query else [ordinary, *open_incidents]
+            issues = open_incidents if json.dumps(incident_label) in query else [ordinary, *open_incidents]
             repository = {"issues": connection(issues)}
             if "pullRequests(" in query:
                 repository["pullRequests"] = connection([])
@@ -346,6 +346,7 @@ class CompleteInventoryTests(unittest.TestCase):
                     ownership = module.read_queue_ownership(repo)
                     self.assertTrue(ownership["complete"])
                     self.assertEqual(ownership["pulls"], [pull])
+                    self.assertEqual([row["number"] for row in ownership["records"]], [row["number"] for row in incidents])
 
     def test_paged_issue_and_pr_inventory_completes_nested_connections(self) -> None:
         first = node(1)
