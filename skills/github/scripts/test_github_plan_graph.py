@@ -977,6 +977,7 @@ def test_milestone_next_still_reports_unlisted_inbound_blockers() -> None:
     vars(plan)["BATCH_READ_CONTEXT"]["diagnostics"] = {"actor": "fixture-reader"}
     with (
         mock_attribute(plan, "read_planning_graph", return_value=[root]),
+        mock_attribute(plan, "api_json", return_value=("fixture-reader", {"archived": False, "topics": []})),
         mock_attribute(plan, "read_planning_inventory", return_value=("fixture-reader", [root, gate])),
         mock_attribute(
             plan.github_milestone_core, "show_milestone", return_value={"actor": "fixture-reader", "milestone": milestone}
