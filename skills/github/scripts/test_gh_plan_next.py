@@ -3324,6 +3324,8 @@ def test_global_next_does_not_restore_frozen_work_through_a_milestone_link() -> 
     ordinary = global_issue(repo, 2)
     blocker = global_issue(repo, 3)
     incident = global_issue(repo, 4, labels=[source.github_direction_next.LIVE_BREAKAGE_LABEL])
+    for row in (ordinary, blocker):
+        row["_graph_repository"] = {"archived": False, "default_branch": "main", "topics": ["frozen"]}
     edges = {(root["repo"], 1): relationships(sub_issues=[ordinary, blocker]),
              (repo, 4): relationships(blocked_by=[blocker])}
 
@@ -3331,20 +3333,13 @@ def test_global_next_does_not_restore_frozen_work_through_a_milestone_link() -> 
         def discover(*_args: Any) -> tuple[list[dict], dict]:
             return [incident], {"complete": True, "repositories": [{"repo": repo, "complete": True, "exclusion": "frozen"}]}
 
-        read = module.api_json
-
-        def read_frozen_repository(method: str, path: str, **kwargs: Any) -> Any:
-            if path == f"/repos/{repo}":
-                return "automation-gh", {"archived": False, "default_branch": "main", "topics": ["frozen"]}
-            return read(method, path, **kwargs)
-
         module.discover_direction_work = discover
-        module.api_json = read_frozen_repository
         module.cmd_next(next_args())
 
     assert [row["number"] for row in result["candidates"]] == [blocker["number"]]
     assert [step["number"] for step in result["candidates"][0]["incident_via"]] == [incident["number"], blocker["number"]]
     assert {"repo": repo, "number": blocker["number"]} in result["stale_wait_report"]["checked_issues"]
+    assert [row["number"] for row in result["stale_wait_report"]["frozen_issues"] if row["repo"] == repo] == [ordinary["number"]]
     assert next(row for row in result["excluded"] if row["number"] == ordinary["number"])["exclusion"] == "frozen"
 
 

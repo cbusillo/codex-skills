@@ -112,10 +112,16 @@ def fixture_search_query(reader: Any, document: str, **_kwargs: Any) -> dict[str
 
 def test_recorded_graph_selection_and_request_savings():
     fixture = json.loads(FIXTURE.read_text())
+    repo = "owner/repo"
+    fixture["data"]["repository"].update(
+        nameWithOwner=repo, isArchived=False, repositoryTopics={"nodes": [{"topic": {"name": "frozen"}}]},
+    )
     reader = reader_for(fixture)
-    rows = graph.planning_graph(reader, "owner/repo", limit=20, page_size=20)
+    metadata: dict[str, dict[str, Any]] = {}
+    rows = graph.planning_graph(reader, repo, limit=20, page_size=20, metadata=metadata)
     assert len(rows) == 20
     plan = load_plan()
+    assert plan.next_repository_exclusion(metadata[repo], include_archived=False) == "frozen"
     rest_record = json.loads(
         FIXTURE.with_name("planning_rest_relationships.json").read_text()
     )

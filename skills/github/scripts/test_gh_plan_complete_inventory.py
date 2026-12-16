@@ -292,7 +292,6 @@ class CompleteInventoryTests(unittest.TestCase):
         frozen_source = next(row for row in coverage["repositories"] if row["repo"] == "owner/frozen")
         self.assertEqual(frozen_source["exclusion"], "frozen")
         self.assertEqual([row["number"] for row in rows if row["repo"] == "owner/frozen"], [incident["number"]])
-        self.assertNotIn("/repos/owner/frozen/pulls", calls)
 
     def test_paged_issue_and_pr_inventory_completes_nested_connections(self) -> None:
         first = node(1)

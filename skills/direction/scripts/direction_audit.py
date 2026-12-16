@@ -1291,7 +1291,7 @@ def stale_wait_report(
     checked = 0
     checked_issues = []
     try:
-        repository = github_read.repository_disposition(read(f"repos/{repo}"))
+        repository = github_read.repository_disposition(read(f"repos/{repo}"), recognize_frozen=True)
     except AuditError:
         repository = github_read.repository_disposition(None)
     if repository["archived"] is None:
