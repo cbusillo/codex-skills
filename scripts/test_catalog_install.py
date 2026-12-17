@@ -507,7 +507,7 @@ class InstallTests(unittest.TestCase):
                 self.assertIn(str(loop / filename), startup())
             loop.unlink()
             before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
-            with mock.patch.object(self.sync, "direction_content", return_value="Merged overall and repository direction changed."):
+            with mock.patch.object(self.sync, "direction_content", return_value="Merged overall direction changed."):
                 warning = startup()
                 self.assertIn(str(destination), warning)
                 self.assertEqual(sum(runtime.DELIVERY_NOTICE in line for line in warning.splitlines()), 1)

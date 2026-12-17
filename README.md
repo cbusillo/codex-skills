@@ -703,12 +703,10 @@ title the file does not list, and `milestone-update` refuses a rename to one.
 
 The existing global-instruction renderer includes the full merged overall
 DIRECTION in each selected Claude config home's `CLAUDE.md` and Codex home's
-`AGENTS.md`. It uses the account in the local direction marker and includes
-that account's visible, non-archived repository directions as explicitly scoped sections.
-Each repository section applies only to work in that repository; the overall
-direction wins. Text comes from GitHub's merged default branch. A repository
-file reported absent or not visible to the reader (HTTP 404) is omitted. Other
-unreadable sources or incomplete inventories preserve the installed instructions and stop the refresh. The installer and catalog
+`AGENTS.md`. It uses the account in the local direction marker and reads that
+account's `direction` repository from GitHub's merged default branch. Repository
+DIRECTION files are not included; sessions read them before working in a
+repository. An unreadable source preserves the installed instructions and stops the refresh. The installer and catalog
 updater use the same renderer. Native account files linked to those generated
 targets receive the same refresh, preserving their links. Independent account
 homes need their own configured refresh; verify the selected destinations and
@@ -722,7 +720,6 @@ paths.
 Claude's built-in Explore and Plan helpers omit global `CLAUDE.md` files by
 design ([native documentation](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup));
 they are the documented exception. Desktop and editor delivery remains unverified.
-The per-repository read rule still applies to repositories absent from the bundle.
 After a direction change or first direction turn, run
 `uv run scripts/catalog_runtime.py --update` from the runtime checkout. It
 refreshes the receipt's destinations and hashes through the normal installer.
