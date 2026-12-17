@@ -436,6 +436,7 @@ Use `gh-plan.py next` and the Director's listed milestones. Track issues are
 optional. Use the [routine digest](references/routine-check.md) at each check,
 including takeover and after compaction. Its milestone summary includes every
 Track, source decisions and holds. Coverage gaps stay unknown.
+At takeover and after compaction, also read the DIRECTION.md of each repository you supervise.
 Open the linked decision and Current Status before repeating a hold or briefing
 work. PR handoffs stay open until merged; read current head, mergeability and
 train reason. Assess each Track's `closure_review` under

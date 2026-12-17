@@ -33,7 +33,6 @@ import shlex
 import sys
 import tempfile
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -80,74 +79,28 @@ def direction_content(home: Path) -> str:
         return ""
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "skills/github/scripts"))
-    from skills.direction.scripts.direction_audit import AuditError, owner_repositories, repository_listing_gaps
     from skills.github.scripts.github_api import parse_gh_include_output
-    from skills.github.scripts.github_read import GitHubReader, GitHubReadError, GitHubReadShapeError
 
-    marker = hook["read_marker"](marker_path)
-    owner = hook["marker_account"](marker)
+    owner = hook["marker_account"](hook["read_marker"](marker_path))
     if not owner:
         return ""
-    overall = f"{owner}/direction"
-    reader = GitHubReader()
-    def fetch(args: list[str]) -> object:
-        try:
-            return reader.get_json(args[1], step="direction_repositories")
-        except (GitHubReadError, GitHubReadShapeError) as read_error:
-            raise AuditError(str(read_error)) from read_error
+    repo = f"{owner}/direction"
+    failure = f"Could not read merged {repo}/DIRECTION.md; installed instructions are preserved. Restore the read, then rerun the refresh."
     try:
-        inventory, cut = owner_repositories(owner, fetch=fetch)
-        if not inventory or repository_listing_gaps(cut, fetch=fetch):
-            raise AuditError("owner repository coverage is incomplete")
-    except AuditError as error:
-        raise ValueError("Could not discover all repository DIRECTION sources; installed instructions are preserved. Restore the owner inventory read, then rerun the refresh.") from error
-    repositories = [
-        overall,
-        *sorted(
-            repo
-            for repo in (entry["full_name"] for entry in inventory.values())
-            if re.fullmatch(r"[\w.-]+/[\w.-]+", repo)
-            and repo.casefold().startswith(f"{owner.casefold()}/")
-            and repo.casefold() != overall.casefold()
-        ),
-    ]
-    sections = [
-        DIRECTION_START,
-        (
-            "# Merged DIRECTION\n\nThe overall direction applies to all work. Each repository section applies only in that repository. "
-            "The overall direction wins."
-        ),
-    ]
-    def merged_direction(repo: str) -> str | None:
-        failure = f"Could not read merged {repo}/DIRECTION.md; installed instructions are preserved. Restore the read, then rerun the refresh."
-        try:
-            result = hook["run_reader"](
-                "api",
-                f"repos/{repo}/contents/DIRECTION.md",
-                "--method",
-                "GET",
-                "-H",
-                "Accept: application/vnd.github.raw",
-                "--include",
-            )
-        except (OSError, subprocess.SubprocessError) as error:
-            raise ValueError(failure) from error
-        status, _, content = parse_gh_include_output(result.stdout)
-        if status == 404 and repo != overall:
-            return None
-        if result.returncode or status != 200 or not isinstance(content, str) or not content.strip():
-            raise ValueError(failure)
-        return (
-            f"## {'Overall' if repo == overall else 'Repository'} DIRECTION: {repo}\n\n"
-            f"Source: https://github.com/{repo}/blob/HEAD/DIRECTION.md (merged default branch).\n\n{content.rstrip()}"
+        result = hook["run_reader"](
+            "api", f"repos/{repo}/contents/DIRECTION.md", "--method", "GET", "-H", "Accept: application/vnd.github.raw", "--include"
         )
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        sections.extend(content for content in pool.map(merged_direction, repositories) if content)
-    sections.append(
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValueError(failure) from error
+    status, _, content = parse_gh_include_output(result.stdout)
+    if result.returncode or status != 200 or not isinstance(content, str) or not content.strip():
+        raise ValueError(failure)
+    return "\n\n".join((
+        DIRECTION_START,
+        f"# Overall DIRECTION: {repo}\n\nSource: https://github.com/{repo}/blob/HEAD/DIRECTION.md (merged default branch).\n\n{content.rstrip()}",
         "Keep this through compaction. A brief's goal binds; a mechanism it names is a suggestion unless it is a recorded Director "
-        "decision. Prefer removing to adding, and report `Removed:` and `Net lines:` in every tooling fix."
-    )
-    return "\n\n".join(sections)
+        "decision. Prefer removing to adding, and report `Removed:` and `Net lines:` in every tooling fix.",
+    ))
 
 
 def render_codex_hook(destination: Path, catalog: Path = ROOT, *, include_session_start: bool = False, retire_alerts_only: bool = False, config: dict | None = None) -> str:
