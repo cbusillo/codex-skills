@@ -159,4 +159,4 @@ def read_repository(reader: github_read.GitHubReader, repo: str, *, issue_label:
                     raise github_read.GitHubReadShapeError("Inventory cursor repeated")
                 seen_cursors[field].add(cursor)
                 cursors[field] = cursor
-    return [*rows["issues"], *rows["pullRequests"]]
+    return [record for connection_rows in rows.values() for record in connection_rows]

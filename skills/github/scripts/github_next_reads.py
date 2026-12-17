@@ -41,6 +41,7 @@ class NextReads:
         self.observations: dict[str, Future[Any]] = {}
         self.tasks: dict[Any, Future[Any]] = {}
         self.inventory: dict[str, list[dict[str, Any]]] = {}
+        self.issue_only_repositories: set[str] = set()
         self.reused = 0
         self.requests = 0
         self.reused_failures = 0
