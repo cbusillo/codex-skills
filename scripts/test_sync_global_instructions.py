@@ -32,8 +32,7 @@ def setUpModule() -> None:
 
 
 class GlobalInstructionsTests(unittest.TestCase):
-    def test_direction_bundle_carries_only_the_overall_merged_source(self) -> None:
-        # Breaks if repository DIRECTION files are merged into the global bundle again.
+    def test_direction_bundle_carries_only_the_overall_source_never_a_repository_direction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             marker = home / ".code/direction-last-check.json"
