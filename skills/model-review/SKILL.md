@@ -86,6 +86,12 @@ budget, and put both results in the PR's review note.
    `openai` reviewer also ignores `~/.codex/config.toml`, so settings there,
    such as its default model, do not apply.
 
+   `grok` is a fourth, supplementary reviewer. It runs in Grok's plan mode
+   with only `read_file`, `grep` and `list_dir`, and no shell, web or MCP
+   tools. Unlike the others, Grok has no switch to skip settings: it loads the
+   user's Claude Code hooks and the reviewed repository's own, so use it only
+   on repositories you trust.
+
    Reviewers have no network and are told to read only the checkout and files
    the helper names. Pass each
    file outside the repository that the review needs, such as a saved issue

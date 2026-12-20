@@ -98,7 +98,7 @@ def select(policy, author, requested=None, supplementary=False, model=None, time
     if config["snapshot_command"] and snapshot is None:
         raise ValueError(f"Context Panel snapshot unavailable ({problem}); no review launched")
     skipped = []
-    executables = {"openai": "codex", "anthropic": "claude", "google": "agy"}
+    executables = {"openai": "codex", "anthropic": "claude", "google": "agy", "grok": "grok"}
     for provider in candidates:
         settings = policy.get("provider", {}).get(provider, {})
         if model and settings.get("model") and model != settings["model"]:

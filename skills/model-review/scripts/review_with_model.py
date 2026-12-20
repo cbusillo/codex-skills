@@ -41,7 +41,10 @@ from skills.github.scripts.git_status import read_status
 from skills.supervisor.scripts import account_choice, claim_history
 from skills.supervisor.scripts.claim_history import agy_model, protobuf_fields
 
-PROVIDERS = {"openai": "codex", "anthropic": "claude", "google": "agy"}
+PROVIDERS = {"openai": "codex", "anthropic": "claude", "google": "agy", "grok": "grok"}
+# Grok's read-only built-ins. Removing use_tool and search_tool leaves MCP servers listed but uncallable.
+GROK_READ_TOOLS = "read_file,grep,list_dir"
+GROK_MCP_GATEWAYS = "use_tool,search_tool"
 FAULT_MARKER_NAME = "model-review-fault.md"
 AGY_READ_ONLY_COMMANDS = ("grep", "ls", "wc")
 # Commands an earlier reviewer policy granted and the current one refuses. `repair` removes only
@@ -419,7 +422,39 @@ def review_google(prompt: str, repo: Path, model: str | None, timeout: int, scra
     }
 
 
-REVIEWERS = {"openai": review_openai, "anthropic": review_anthropic, "google": review_google}
+def review_grok(prompt: str, repo: Path, model: str | None, timeout: int, _scratch: Path) -> dict[str, Any]:
+    # Plan mode refuses every write; the tool lists leave only file reads, with no shell, web or MCP.
+    # Grok also loads the user's Claude Code hooks, and a reviewed repository's own settings, at start.
+    argv = ["grok", "-p", prompt, "--permission-mode", "plan", "--tools", GROK_READ_TOOLS,
+            "--disallowed-tools", GROK_MCP_GATEWAYS, "--disable-web-search", "--no-memory",
+            "--output-format", "json", "--json-schema", json.dumps(RESULT_SCHEMA)]
+    if model:
+        argv += ["--model", model]
+    proc = run_cli(argv, repo, timeout)
+    try:
+        payload = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return failed("grok", f"grok exited {proc.returncode} without JSON", detail=proc.stdout[-400:])
+    if not isinstance(payload, dict):
+        return failed("grok", "grok did not return a JSON object")
+    if payload.get("is_error") or proc.returncode != 0:
+        return failed("grok", "grok reported an error", detail=str(payload.get("result"))[:400])
+    if payload.get("permission_denials"):
+        tools = sorted({str(item.get("tool_name", "?")) for item in payload["permission_denials"] if isinstance(item, dict)})
+        return failed("grok", f"grok was denied: {', '.join(tools)}", denied=tools)
+    models = sorted(payload.get("modelUsage") or {})
+    response, structured = structured_response(payload, payload.get("result"))
+    return {
+        "ok": True,
+        "provider": "grok",
+        "model": ",".join(models) or model,
+        "model_source": "reported by the CLI" if models else "requested, not reported by the CLI" if model else "unknown",
+        "response": response,
+        "structured_output": structured,
+    }
+
+
+REVIEWERS = {"openai": review_openai, "anthropic": review_anthropic, "google": review_google, "grok": review_grok}
 
 
 def agy_denied_commands(conversation_id: Any) -> tuple[list[str], str | None]:
@@ -527,7 +562,7 @@ def review(provider: str, prompt: str, repo: Path, model: str | None, timeout: i
     notes = {"unreachable_links": links, "unreachable_links_hint": UNREACHABLE_LINKS_HINT} if links else {}
     # File-tool reviewers need the generated diff under their authorized read root.
     # Do not change TMPDIR: child tools such as uv would leave locks in the checkout.
-    scratch_options = {"dir": repo} if provider in {"google", "anthropic"} else {}
+    scratch_options = {"dir": repo} if provider in {"google", "anthropic", "grok"} else {}
     launch = {}
     try:
         with tempfile.TemporaryDirectory(prefix=".model-review-", **scratch_options) as scratch:

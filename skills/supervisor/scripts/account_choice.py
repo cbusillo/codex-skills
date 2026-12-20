@@ -26,7 +26,7 @@ else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import quota_note
 
-PROVIDERS = ("openai", "anthropic", "google")
+PROVIDERS = ("openai", "anthropic", "google", "grok")
 
 
 def codex_health():
@@ -43,6 +43,8 @@ class UnconfiguredChoice(ValueError):
 ACCOUNT_VARIABLES = {"openai": "CODEX_HOME", "anthropic": "CLAUDE_CONFIG_DIR"}
 DEFAULT_HOMES = {"openai": ".codex", "anthropic": ".claude"}
 GOOGLE_ACCOUNT_BINDING = "existing-agy-login"
+# Providers whose CLI has one login and no account override, by CLI name.
+SINGLE_LOGIN = {"google": "AGY", "grok": "Grok"}
 SNAPSHOT_TIMEOUT_SECONDS = 60
 RECORD_LAUNCH_TIMEOUT_SECONDS = 30
 LAUNCHER = "supervisor"
@@ -110,12 +112,12 @@ def validate_config(section):
                 f"account {name}: set exactly one of context_panel_label or context_panel_configuration_id"
             )
         launch_env = account.get("env")
-        if account["provider"] == "google":
+        if account["provider"] in SINGLE_LOGIN:
             if account.get("single_login") is not True or launch_env != {}:
-                raise ValueError(f"account {name}: google requires single_login = true and env = {{}}; "
-                                 "AGY has no account override")
+                raise ValueError(f"account {name}: {account['provider']} requires single_login = true and env = {{}}; "
+                                 f"{SINGLE_LOGIN[account['provider']]} has no account override")
         elif "single_login" in account:
-            raise ValueError(f"account {name}: single_login is only supported for google")
+            raise ValueError(f"account {name}: single_login is only supported for {' and '.join(SINGLE_LOGIN)}")
         if (
             not isinstance(launch_env, dict)
             or (not launch_env and account["provider"] == "openai")
@@ -138,8 +140,9 @@ def validate_config(section):
                 "env": dict(launch_env),
             }
         )
-    if sum(a["provider"] == "google" for a in result) > 1:
-        raise ValueError("configure only one google account; AGY has no account override")
+    for provider, cli in SINGLE_LOGIN.items():
+        if sum(a["provider"] == provider for a in result) > 1:
+            raise ValueError(f"configure only one {provider} account; {cli} has no account override")
     return {"snapshot_command": command, "accounts": result}
 
 
@@ -324,11 +327,11 @@ def _choose_batch(provider, config, snapshot, unavailable_reason, count, now, na
         raise ValueError(f"no configured {provider} accounts")
     if snapshot is None:
         raise ValueError(f"Context Panel snapshot unavailable ({unavailable_reason}); no account chosen")
-    if provider == "google":
+    if provider in SINGLE_LOGIN:
         rows = [r for r in snapshot["accounts"] if isinstance(r, dict) and r.get("provider") == provider]
         if len(accounts) != 1 or len(rows) != 1:
-            raise ValueError("google requires one configured account and one Context Panel row; "
-                             "AGY has no account override")
+            raise ValueError(f"{provider} requires one configured account and one Context Panel row; "
+                             f"{SINGLE_LOGIN[provider]} has no account override")
     if name is not None:
         named = [a for a in accounts if a["name"] == name]
         if len(named) != 1:

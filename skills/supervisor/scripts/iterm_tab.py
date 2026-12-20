@@ -52,6 +52,8 @@ CLAUDE_QUESTION_TOOL = "AskUserQuestion"
 # hook-review prompt until the brief's turn runs, within this bound.
 CODEX_PROMPT_WINDOW = 20.0
 LAUNCH_TIMEOUT = 30.0
+# The agent each terminal-launchable provider runs; Grok has none.
+TERMINAL_AGENTS = {"openai": "codex", "anthropic": "claude", "google": "agy"}
 EXIT_READBACK_ATTEMPTS = 5
 EXIT_READBACK_INTERVAL = 0.2
 # The catalog's Chrome opt-in; with it, browser tools come only from the pinned server.
@@ -961,7 +963,7 @@ def with_account(command_text, choice, brief=None, *, coordinate=False):
                   "remove those settings and use --account for an explicit override")
         raise ValueError(f"launch file already sets {', '.join(sorted(conflicts))}; "
                          + remedy)
-    expected = {"openai": "codex", "anthropic": "claude", "google": "agy"}[choice["provider"]]
+    expected = TERMINAL_AGENTS[choice["provider"]]
     if launch_agent(command_text) != expected:
         raise ValueError(f"{choice['provider']} account selection requires a direct {expected} invocation")
     original_words, directory = launch_parts(command_text)
@@ -2792,8 +2794,9 @@ def main():
     new.add_argument(
         "--account-provider",
         required=True,
-        choices=account_choice.PROVIDERS,
-        help="launch on Context Panel's use-next account or ranked batch order",
+        choices=sorted(TERMINAL_AGENTS),
+        help="launch on Context Panel's use-next account or ranked batch order; "
+        "Grok has no terminal launch and runs read-only through model-review",
     )
     new.add_argument("--without-browser", action="store_true",
                      help="launch Claude without the connected-browser check, for briefs that need no browser")

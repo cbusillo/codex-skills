@@ -85,7 +85,8 @@ else
   printf '%s' "$FAKE_AGY_JSON"
 fi
 """
-FAKE_COMMANDS = {"codex": FAKE_CODEX, "claude": FAKE_CLAUDE, "agy": FAKE_AGY}
+# Grok prints the same result JSON as Claude, so one fake serves both.
+FAKE_COMMANDS = {"codex": FAKE_CODEX, "claude": FAKE_CLAUDE, "agy": FAKE_AGY, "grok": FAKE_CLAUDE}
 
 
 def wire_varint(value: int) -> bytes:
@@ -152,10 +153,12 @@ class ReviewWithModelTests(unittest.TestCase):
             "schemaVersion": 1,
             "accounts": [{"id": "openai-a", "provider": "openai", "label": "openai-test"},
                          {"id": "anthropic-b", "provider": "anthropic", "label": "anthropic-test"},
-                         {"id": "google-c", "provider": "google", "label": "google-test"}],
+                         {"id": "google-c", "provider": "google", "label": "google-test"},
+                         {"id": "grok-d", "provider": "grok", "label": "grok-test"}],
             "answers": {"useNext": [{"provider": "openai", "accountID": "openai-a"},
                                    {"provider": "anthropic", "accountID": "anthropic-b"},
-                                   {"provider": "google", "accountID": "google-c"}]},
+                                   {"provider": "google", "accountID": "google-c"},
+                                   {"provider": "grok", "accountID": "grok-d"}]},
         }))
         self.child_env_file = self.root / "child-env"
         self.supervisor_config = self.home / ".code/skill-data/supervisor.toml"
@@ -171,10 +174,12 @@ class ReviewWithModelTests(unittest.TestCase):
             json.dumps(str(self.home / "anthropic-review")) + '\n'
             '[[accounts.account]]\nname = "google-review"\nprovider = "google"\n'
             'context_panel_label = "google-test"\nsingle_login = true\nenv = {}\n'
+            '[[accounts.account]]\nname = "grok-review"\nprovider = "grok"\n'
+            'context_panel_label = "grok-test"\nsingle_login = true\nenv = {}\n'
         )
         self.policy = self.supervisor_config.with_name("model-review.toml")
         self.policy.write_text('version = 1\ndecision = "fixture decision"\n'
-                               'providers = ["anthropic", "openai", "google"]\n')
+                               'providers = ["anthropic", "openai", "google", "grok"]\n')
         self.agy_settings = self.home / ".gemini" / "antigravity-cli" / "settings.json"
 
     def tearDown(self) -> None:
@@ -687,7 +692,7 @@ class ReviewWithModelTests(unittest.TestCase):
         self.assertEqual(output.read_text(), "No findings.")
 
     def test_all_providers_require_a_completed_nonempty_report(self) -> None:
-        self.install_fakes("codex", "claude", "agy")
+        self.install_fakes("codex", "claude", "agy", "grok")
         for provider in review_with_model.PROVIDERS:
             # Whole-response fences are formatting, not evidence of interruption.
             for response in (completed("none"), "```json\n" + completed("none") + "\n```",
@@ -709,7 +714,7 @@ class ReviewWithModelTests(unittest.TestCase):
                     self.assertNotIn("response", result)
 
     def test_every_provider_cli_is_asked_to_enforce_the_result_schema(self) -> None:
-        self.install_fakes("codex", "claude", "agy")
+        self.install_fakes("codex", "claude", "agy", "grok")
         argv, schema_copy = self.root / "argv", self.root / "schema"
         for provider in review_with_model.PROVIDERS:
             with self.subTest(provider=provider):
@@ -725,6 +730,18 @@ class ReviewWithModelTests(unittest.TestCase):
                 else:
                     schema = json.loads(lines[lines.index("--json-schema") + 1])
                 self.assertEqual(schema, review_with_model.RESULT_SCHEMA)
+
+    def test_grok_reviewer_can_neither_write_nor_reach_the_shell_web_or_mcp_servers(self) -> None:
+        self.install_fakes("grok")
+        argv = self.root / "argv"
+        code, _ = self.review("grok", FAKE_CLAUDE_ARGV_FILE=str(argv),
+                              FAKE_CLAUDE_JSON=json.dumps({"result": completed("none")}))
+        self.assertEqual(code, 0)
+        lines = argv.read_text().splitlines()
+        self.assertEqual(lines[lines.index("--permission-mode") + 1], "plan")
+        self.assertEqual(lines[lines.index("--tools") + 1].split(","), ["read_file", "grep", "list_dir"])
+        self.assertEqual(set(lines[lines.index("--disallowed-tools") + 1].split(",")), {"use_tool", "search_tool"})
+        self.assertIn("--disable-web-search", lines)
 
     def test_structured_output_confirms_completion_despite_narrated_final_text(self) -> None:
         # Observed on Oct 15-16: valid completed objects behind a lead-in sentence, and report

@@ -2148,6 +2148,10 @@ session. Multiple configured Google rows or multiple Google snapshot rows refuse
 Otherwise Google follows Context Panel's Use next or eligible published launch
 order. It writes the same count-only receipts as the other providers. Output includes `account_binding: existing-agy-login` and empty
 `env_keys`, so it does not claim an account was pinned by an environment variable.
+
+Grok uses the same single-login form and rules with its existing `grok login`;
+it has no account override either. It runs only read-only model-review
+reviews; `iterm_tab.py` has no Grok launch.
 Google launch files must invoke `agy` directly and keep `HOME` unchanged; remove
 `HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` settings from the file to use the mapped existing login. A launch
 file invoking another harness refuses before tabs or receipts.
