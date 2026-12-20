@@ -748,6 +748,7 @@ class ReviewWithModelTests(unittest.TestCase):
         self.assertEqual(lines[lines.index("--tools") + 1].split(","), ["read_file", "grep", "list_dir"])
         self.assertEqual(set(lines[lines.index("--disallowed-tools") + 1].split(",")), {"use_tool", "search_tool"})
         self.assertIn("--disable-web-search", lines)
+        self.assertIn("--no-memory", lines)
 
     def test_structured_output_confirms_completion_despite_narrated_final_text(self) -> None:
         # Observed on Oct 15-16: valid completed objects behind a lead-in sentence, and report
