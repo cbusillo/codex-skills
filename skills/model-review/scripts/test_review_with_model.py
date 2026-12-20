@@ -731,6 +731,11 @@ class ReviewWithModelTests(unittest.TestCase):
                     schema = json.loads(lines[lines.index("--json-schema") + 1])
                 self.assertEqual(schema, review_with_model.RESULT_SCHEMA)
 
+    def test_without_a_standing_decision_grok_reviews_only_when_asked_for_by_name(self) -> None:
+        policy = review_with_model.review_policy.load_policy(self.root / "no-decision.toml")
+        self.assertNotIn("grok", policy["providers"])
+        self.assertIn("grok", policy["supplementary"])
+
     def test_grok_reviewer_can_neither_write_nor_reach_the_shell_web_or_mcp_servers(self) -> None:
         self.install_fakes("grok")
         argv = self.root / "argv"
@@ -738,6 +743,7 @@ class ReviewWithModelTests(unittest.TestCase):
                               FAKE_CLAUDE_JSON=json.dumps({"result": completed("none")}))
         self.assertEqual(code, 0)
         lines = argv.read_text().splitlines()
+        self.assertEqual(lines[lines.index("--sandbox") + 1], "read-only")
         self.assertEqual(lines[lines.index("--permission-mode") + 1], "plan")
         self.assertEqual(lines[lines.index("--tools") + 1].split(","), ["read_file", "grep", "list_dir"])
         self.assertEqual(set(lines[lines.index("--disallowed-tools") + 1].split(",")), {"use_tool", "search_tool"})

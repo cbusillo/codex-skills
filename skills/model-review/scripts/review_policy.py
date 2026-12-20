@@ -10,6 +10,9 @@ from pathlib import Path
 
 from skills.supervisor.scripts import account_choice
 
+# Reviewers that run only when asked for by name until a Director's standing decision says otherwise.
+DEFAULT_SUPPLEMENTARY = ("grok",)
+
 
 class NoProvider(ValueError):
     def __init__(self, skipped):
@@ -38,8 +41,9 @@ def load_policy(path=None):
     except FileNotFoundError:
         if path.is_symlink():
             raise ValueError("standing review decision symlink is unavailable") from None
-        return {"version": 1, "decision": "catalog independent-review default", "providers": list(account_choice.PROVIDERS),
-                "supplementary": []}
+        return {"version": 1, "decision": "catalog independent-review default",
+                "providers": [p for p in account_choice.PROVIDERS if p not in DEFAULT_SUPPLEMENTARY],
+                "supplementary": list(DEFAULT_SUPPLEMENTARY)}
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
         raise ValueError("cannot read standing review decisions (skill-data/model-review.toml); "
                          "record the Director's decisions using references/provider-selection.md") from error

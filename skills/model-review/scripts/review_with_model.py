@@ -424,8 +424,9 @@ def review_google(prompt: str, repo: Path, model: str | None, timeout: int, scra
 
 def review_grok(prompt: str, repo: Path, model: str | None, timeout: int, _scratch: Path) -> dict[str, Any]:
     # Plan mode refuses every write; the tool lists leave only file reads, with no shell, web or MCP.
-    # Grok also loads the user's Claude Code hooks, and a reviewed repository's own settings, at start.
-    argv = ["grok", "-p", prompt, "--permission-mode", "plan", "--tools", GROK_READ_TOOLS,
+    # Grok has no switch to skip hooks, and runs a trusted repository's own; the read-only sandbox
+    # stops the operating system from letting any of them write.
+    argv = ["grok", "-p", prompt, "--sandbox", "read-only", "--permission-mode", "plan", "--tools", GROK_READ_TOOLS,
             "--disallowed-tools", GROK_MCP_GATEWAYS, "--disable-web-search", "--no-memory",
             "--output-format", "json", "--json-schema", json.dumps(RESULT_SCHEMA)]
     if model:
@@ -438,7 +439,8 @@ def review_grok(prompt: str, repo: Path, model: str | None, timeout: int, _scrat
     if not isinstance(payload, dict):
         return failed("grok", "grok did not return a JSON object")
     if payload.get("is_error") or proc.returncode != 0:
-        return failed("grok", "grok reported an error", detail=str(payload.get("result"))[:400])
+        result = payload.get("result")
+        return failed("grok", "grok reported an error", detail=result[:400] if isinstance(result, str) else "")
     if payload.get("permission_denials"):
         tools = sorted({str(item.get("tool_name", "?")) for item in payload["permission_denials"] if isinstance(item, dict)})
         return failed("grok", f"grok was denied: {', '.join(tools)}", denied=tools)
