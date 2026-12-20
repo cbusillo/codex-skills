@@ -301,9 +301,9 @@ do {
     created = itemID == nil
     if hasURL && created, let shortcut = request.shortcut, let nonce = request.nonce {
         // A one-time token in Notes finds the shortcut's reminder; EventKit then sets the real fields.
-        guard runShortcut(shortcut, title: request.title, notes: nonce, url: request.url) else {
-            finish("uncertain", "The shortcut did not finish; search all lists for Notes \(nonce) before retrying", extra: ["nonce": nonce])
-        }
+        // `shortcuts run` can exit 1 ("Running was cancelled") after adding the reminder, so the
+        // search below, not the exit status, decides whether the shortcut did its job.
+        let shortcutFinished = runShortcut(shortcut, title: request.title, notes: nonce, url: request.url)
         var made: [EKReminder] = []
         for _ in 0..<20 {
             let fetched = DispatchSemaphore(value: 0)
@@ -315,7 +315,8 @@ do {
             Thread.sleep(forTimeInterval: 0.5)
         }
         guard made.count == 1, let found = store.calendarItem(withIdentifier: made[0].calendarItemIdentifier) as? EKReminder else {
-            finish("uncertain", "The shortcut's reminder was not found exactly once; search all lists for Notes \(nonce) before retrying", extra: ["nonce": nonce])
+            let what = shortcutFinished ? "The shortcut's reminder was not found exactly once" : "The shortcut did not finish"
+            finish("uncertain", "\(what); search all lists for Notes \(nonce) before retrying", extra: ["nonce": nonce])
         }
         reminder = found
         itemID = found.calendarItemIdentifier
