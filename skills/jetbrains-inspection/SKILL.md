@@ -193,8 +193,8 @@ wrong for the active worktree, ask the user before changing policy or treating
 the value as authoritative; otherwise report the mismatch as a not-clean
 readiness blocker. A repository without inspection metadata should record its
 IDE under `qualityGate.inspection` in `.github/github.json`, naming the IDE that
-fits its main language; recommend it and ask before writing it, because it is
-durable repository policy.
+fits its main language. Record an obvious one without asking; ask when the
+choice is unclear or would weaken an existing check.
 
 ## Worktree Safety
 

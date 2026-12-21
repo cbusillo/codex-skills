@@ -348,7 +348,7 @@ When asking, follow [Director Questions](#director-questions).
   decision. Before asking again, or saying no decision exists,
   search `repo:OWNER/direction` and the item's newest Current Status and
   linked issues for a Director decision.
-- Once the Director agrees to something, carry it out and land it. Wait for the Director only when they asked you to, or when a stop boundary applies. Never add a "show the Director first" step they didn't ask for. When the Director does ask you to wait, say what is waiting and what ends the wait.
+- Once the Director agrees to something, carry it out and land it; [merge authorization](execution-scope.md) says what that covers. Wait for the Director only when they asked you to, or when a stop boundary applies. Never add a "show the Director first" step they didn't ask for. When the Director does ask you to wait, say what is waiting and what ends the wait.
 - For a wait the Director asked for, do not invent a deadline or treat silence
   as approval. Continue independent authorized work. "Don't land yet" holds
   merging, not preparation or validation.

@@ -820,6 +820,15 @@ route below. This routing exception creates no access or grant.
 Use this skill to inspect product/runtime state and perform safe,
 authenticated mutations via the Launchplane service API.
 
+Before operational work, find which Launchplane runs the product now, read at
+the time, not from a list or memory: the one whose current product profile and
+lane records hold the product and its lanes. Where the product has a live site,
+check that this Launchplane's production lane serves it; a Prelaunch product has
+none, so its records decide. If both or neither hold it, report that rather
+than choosing. The old Launchplane's DIRECTION and this skill's procedures apply
+only to products still on it; for a product that moved, follow
+cbusillo/launchplane-next's own `DIRECTION.md` and docs.
+
 Use `docs-lookup` first when a task is discovering the source of truth or access
 path for external/private infrastructure and it is not already clear that
 Launchplane manages that resource.
@@ -924,8 +933,10 @@ sequence, or product ownership boundary.
 
 Before Launchplane operational work, including apply, mutate, repair,
 retirement, policy changes, workflow design or grant proposals, read the
-Director's overall direction and `cbusillo/launchplane`'s `DIRECTION.md` at
-`origin/main`. Do this even when working from a product repository.
+Director's overall direction and, at `origin/main`, the `DIRECTION.md` of the
+Launchplane that runs the product, found as above: `cbusillo/launchplane` for a
+product still on it, `cbusillo/launchplane-next` for one that moved. Do this
+even when working from a product repository.
 
 If an operational finding changes the plan, update the owning GitHub plan issue
 or PR before treating the new path as canonical. Prefer explicit blocker,
@@ -1043,7 +1054,7 @@ Mutate runtime environments, managed secrets, and product config.
   records from issue text, examples, workflow defaults or local files.
 - **Workflow**:
   1. Inspect Context to identify the target and change needed. Before asking
-     the Director to approve a dry run, apply, recovery, or onboarding, check
+     the Director to approve an apply, recovery, or onboarding, check
      the whole path read-only as [task scope](../references/execution-scope.md)
      describes, including earlier refusals of the same operation in run
      history, and ask once with every blocker found.

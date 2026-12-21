@@ -757,10 +757,8 @@ unless `DIRECTION_MARKER` names another file. For Codex, the installer or
 `hooks.json`; review it through `/hooks` once. Keep user-layer event definitions
 in JSON so later setup does not recreate inline TOML declarations.
 Claude's separate `compact` handler uses `--skills-only` to restore the protocol
-without repeating the executing loop or daily-turn reminder. Claude's
-`UserPromptSubmit` handler uses `--turn` to print a one-line reminder to name
-and load each step's owning skill. The full table stays in the startup and
-compaction protocol; `evals/transcript-measure.py` reports how real sessions
+without repeating the executing loop or daily-turn reminder. The table stays
+in the startup and compaction protocol; `evals/transcript-measure.py` reports how real sessions
 on both harnesses load the owning skill.
 
 ### Session alerts

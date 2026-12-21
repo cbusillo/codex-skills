@@ -471,9 +471,9 @@ policy:
           purpose: Performs the approved merge through the REST helper with normalized defaults and optional branch cleanup.
     - id: prefer-gh-pr-checks-helper
       match:
-        argv_prefix: ["gh", "pr", "checks"]
+        shell_regex: "\\A(?:gh|gh-with-env-token)\\s+pr\\s+checks\\b(?=[\\s\\S]*(?:\\s--watch(?:[=\\s]|$)|[$`]))"
       action: require_preferred
-      message: Raw `gh pr checks` can start ad hoc polling and may use the active local GitHub account. Use the PR helper for point-in-time check state, or `babysit-pr` when the task needs ongoing CI/review follow-through.
+      message: Raw `gh pr checks --watch` starts ad hoc polling; an argument built by expansion could add it. Use the PR helper for point-in-time check state, or `babysit-pr` when the task needs ongoing CI/review follow-through.
       preferred:
         - kind: script
           path: scripts/gh-pr.py
@@ -1002,8 +1002,9 @@ Use PRs for all non-trivial changes.
   updates, ready-to-merge claims, and merges carry that evidence or an explicit
   not-run reason. If that config
   is blank, missing, contradictory, or surprising, use a one-off
-  `changed_files` check only when the helper can infer the route, and ask before
-  changing durable config or trusting a suspicious value. If inspection is
+  `changed_files` check only when the helper can infer the route; whether to ask
+  before recording, changing or trusting that config follows
+  [`jetbrains-inspection`](../jetbrains-inspection/SKILL.md). If inspection is
   unavailable, record the not-run reason before pushing.
 - **Body**: Explain why before what changed. Describe the net change, not
   abandoned attempts, and include purposeful verification rather than routine

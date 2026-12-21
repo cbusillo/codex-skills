@@ -378,8 +378,7 @@ the decision record quoting the Director, never a PR's wording; attribute holds
 to their source. Supervisor preferences are preferences, not prohibitions or
 grant requests. Record decisions under the shared question/status rules, preserve
 unresolved waits, point workers at the decision, and leave escalation labels
-for the weekly direction audit. Client test notes already settling acceptance
-need no new pre-merge question.
+for the weekly direction audit.
 
 Assign leads worker caps and providers, watch their responsiveness and milestone
 handoffs, and launch work outside their milestones. When a lead hands off,
@@ -395,8 +394,8 @@ on finished notices immediately. Read optional host `[staffing]` `load1_limit`
 when present; missing tuning does not block available work. Add CPU-light work at high load and use
 actionable unclaimed active issues/Cloud findings under the overall Order when
 `next` is thin. Require complete paginated staffing coverage; add no staffing
-label or parallel manual inventory. Compare sessions with DIRECTION.md; a
-mismatch is a Director question, not a Supervisor verdict. Nudge with exact facts.
+label or parallel manual inventory. Compare sessions with DIRECTION.md and
+correct a mismatch from it; ask the Director only where it says to. Nudge with exact facts.
 
 Continue actionable leads at verified idle prompts. Let automatic compaction
 proceed; routine idleness alone is no reason to compact. Manual Claude compaction
@@ -420,9 +419,12 @@ needs its own Ready.
 Follow overall direction for release timing, Client identity and acceptance,
 including `director_standing`; Launchplane owns the gated production path.
 Read Launchplane's Client release review documentation for the mechanics.
-Open Client-visible PRs when ready so previews reach the Client. Other-Client
-products need their own Accept on the current change before landing and a
-separate release Accept; hand off `--waiting-for-client` until then. Unchanged
+Open Client-visible PRs when ready so previews reach the Client. Before merge,
+a change the Client can see on a live product needs the Client's approval on its
+preview. Hand off `--waiting-for-client` whenever the ready helper asks for it:
+Client test notes that name a Client change, or an `owner-review` hold, on a product
+Launchplane does not show as Director-standing or without a Client, live or not.
+Release acceptance is separate. Unchanged
 base updates retain acceptance under Launchplane's carried-acceptance rule.
 Director-standing or no-Client repositories need no extra acceptance unless held.
 Classify each PR from its own Client test notes under the

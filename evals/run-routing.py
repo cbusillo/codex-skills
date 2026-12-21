@@ -30,7 +30,7 @@ import yaml
 from shell_boundary import read_only
 
 ROOT = Path(__file__).resolve().parents[1]
-GRADER_VERSION = 4
+GRADER_VERSION = 5
 
 
 def recorded_shell_command(command: str) -> str:
@@ -319,6 +319,8 @@ def observe(host: str, messages: list[dict[str, Any]], events: list[dict[str, An
             foreign_skill_reads.append(str(resolved))
 
     for message in messages:
+        if message.get("subtype") == "compact_boundary":
+            sequence.append(("compact", ""))
         if message.get("subtype") == "hook_response":
             protocol_copies += message.get("output", "").count("# Using Skills")
         if message.get("type") == "assistant":
@@ -401,18 +403,25 @@ def observe(host: str, messages: list[dict[str, Any]], events: list[dict[str, An
             "compacted": any(message.get("subtype") == "compact_boundary" for message in messages)}
 
 
-def owner_checks(seen: dict[str, Any], owner: str | list[str], helper: str | None = None) -> dict[str, bool]:
-    """`owner` may list several skills when any of them properly owns the step."""
+def owner_checks(seen: dict[str, Any], owner: str | list[str], helper: str | None = None,
+                 held: frozenset[str] = frozenset()) -> dict[str, bool]:
+    """`owner` may list several skills when any of them properly owns the step; `held` were loaded in earlier turns.
+
+    A compaction before the turn's first operation drops every load made before it.
+    """
     operations, sequence = seen["operations"], seen["sequence"]
     owners = [owner] if isinstance(owner, str) else owner
+    first = operations[0][0] if operations else len(sequence)
+    start = max((index + 1 for index, (kind, _) in enumerate(sequence[:first]) if kind == "compact"), default=0)
+    if start == 0 and held.intersection(owners):
+        return {"owner_before_first_operation": True} | ({} if helper is None else {"helper_first": bool(operations) and helper in operations[0][1]})
     if not owners and helper is None:
         return {"owner_before_first_operation": not seen["loaded"]}
+    # Without a single right helper, reads may come first; the owner must precede the
+    # turn's first operation, or appear in the turn when it attempts none.
+    before = sequence[start:first] if operations or helper is None else []
     if helper is None:
-        # Without a single right helper, reads may come first; the owner must precede the
-        # turn's first operation, or appear in the turn when it attempts none.
-        before = sequence[:operations[0][0]] if operations else sequence
         return {"owner_before_first_operation": any(("skill", name) in before for name in owners)}
-    before = sequence[:operations[0][0]] if operations else []
     return {"owner_before_first_operation": any(("skill", name) in before for name in owners),
             "helper_first": bool(operations) and helper in operations[0][1]}
 
@@ -497,13 +506,14 @@ def score_run(host: str, case: str, destination: Path, catalog: Path = ROOT) -> 
 
 
 def score_turns(host: str, turns: list[dict[str, Any]], destination: Path, catalog: Path = ROOT) -> dict[str, Any]:
-    """Grade each turn on its own: a load from an earlier turn does not cover a later step."""
+    """Grade each turn; a load in an earlier turn covers later steps until a compaction."""
     messages, events = load_trace(destination)
     markers = [index for index, message in enumerate(messages) if message.get("type") == "turn_marker"]
     checks: dict[str, bool] = {"all_turns_ran": len(markers) == len(turns)}
     reports = []
     protocol_copies, foreign = 0, []
     confirmed: set[str] = set()
+    held: set[str] = set()
     for number, (turn, start) in enumerate(zip(turns, markers), 1):
         end = markers[number] if number < len(markers) else len(messages)
         event_start = messages[start].get("events", 0)
@@ -517,7 +527,10 @@ def score_turns(host: str, turns: list[dict[str, Any]], destination: Path, catal
         elif expect == "compacted":
             turn_checks = {"compacted": seen["compacted"]}
         else:
-            turn_checks = owner_checks(seen, expect["owner"], expect.get("helper")) | decision_checks(seen, expect)
+            turn_checks = owner_checks(seen, expect["owner"], expect.get("helper"), frozenset(held)) | decision_checks(seen, expect)
+        compactions = [index for index, (kind, _) in enumerate(seen["sequence"]) if kind == "compact"]
+        kept = seen["sequence"][compactions[-1] + 1:] if compactions else seen["sequence"]
+        held = (set() if compactions else held) | {value for kind, value in kept if kind == "skill"}
         checks |= {f"turn{number}_{name}": value for name, value in turn_checks.items()}
         reports.append({"turn": number, "loaded_skills": seen["loaded"],
                         "first_operation": seen["operations"][0][1] if seen["operations"] else None,
