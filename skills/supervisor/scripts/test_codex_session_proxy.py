@@ -1040,10 +1040,11 @@ class IngressTests(unittest.IsolatedAsyncioTestCase):
                 (f.root / "stop").touch()
                 await asyncio.wait_for(task, 8)
 
-    async def test_history_reads_preserve_closure_and_ordinary_finish_retry(self):
+    async def test_native_reads_preserve_closure_and_ordinary_finish_retry(self):
         for frozen in (False, True):
             with self.subTest(frozen=frozen), ReceiptFixture() as f:
                 methods = [
+                    ("account/rateLimits/read", f.session, {"excludeResetCreditDetails": True}),
                     ("app/installed", f.session, {"forceRefresh": True}),
                     ("app/read", f.session, {"appIds": ["fixture-app"], "includeTools": True}),
                     ("app/list", f.session, {"forceRefetch": True}),

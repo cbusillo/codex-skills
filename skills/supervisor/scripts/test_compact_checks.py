@@ -528,6 +528,9 @@ class OperationTests(unittest.TestCase):
                     if obstruction not in {"changed_ledger", "changed_native"}:
                         self.assertEqual(failure.exception.gate, "process_exit")
                         self.assertEqual(elapsed, args.exit_seconds)
+                    self.assertEqual(
+                        session_closeout.RECOVER_ENDED_FLAG in str(failure.exception), obstruction == "persistent_tty"
+                    )
                     self.assertNotIn("finish", calls)
                     self.assertNotIn("close", calls)
                     self.assertFalse(closed_log.exists())
