@@ -561,6 +561,16 @@ class QuestionRecordTests(unittest.TestCase):
 
         with_call_stub(api, run)
 
+    def test_linked_edit_in_a_decision_bundle_allows_revision(self) -> None:
+        value, decision = self.edit_fixture()
+        view = record.read_record(self.source)
+        decision["body"] = (
+            f'Director decisions (planning session):\n\n- {view["question_id"]} ({self.source["url"]}): '
+            f'option "{value["options"][-1]["answer"]}".'
+        )
+        decision["author"] = self.args.owner
+        record.validate_revision([self.source, decision], [], self.args, view, {AUTHOR, self.args.owner})
+
     def test_edit_exception_refuses_final_withdrawn_ambiguous_stale_and_foreign_sources(self) -> None:
         value, decision = self.edit_fixture()
         revised = value | {"basis": "Another detail."}

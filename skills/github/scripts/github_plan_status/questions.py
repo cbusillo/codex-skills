@@ -22,22 +22,62 @@ def heading_id(body: str) -> str | None:
     return match[0] if not suffix or suffix[0] in ".—–" else None
 
 QUESTION_PREFIXES = ("Director question:", "Owner question:")
-DECISION_HEADING = re.compile(
-    r"^(?:Director|Owner) (?:decision(?: on)?|answer to)"
+DECISION_DATE = r"[A-Z][a-z]+ [0-9]{1,2}, [0-9]{4}(?:, (?:about )?[0-9]{1,2}:[0-9]{2} [AP]M ET)?"
+DECISION_NUMBER = (
     r"(?: \[?(?P<number>Q[1-9][0-9]*)]?(?:\(https://[^)\s]*\))?| \((?P<parenthetical_number>Q[1-9][0-9]*)\))?"
-    r"(?: \([^\n)]*\))?(?:\s*[:,]|\*\*| (?=https://))"
+)
+DECISION_END = r"(?: \([^\n)]*\))?(?:\s*[:,]|\*\*| (?=https://))"
+DECISION_HEADING = re.compile(r"^(?:Director|Owner) (?:decision(?: on)?|answer to)" + DECISION_NUMBER + DECISION_END)
+LINKED_DECISION = re.compile(
+    rf"^(?:Director|Owner) (?:decision on|answer on){DECISION_NUMBER}"
+    rf" [^\n(]*?\((?P<source>{COMMENT_URL.pattern})[ \t]*\), "
+    rf"[^\n:]*?\bsession\b[^\n:,]*, {DECISION_DATE}:[ \t]*(?=[\"“])"
+)
+HISTORICAL_DECISION = re.compile(
+    rf"^(?:Director|Owner) (?:decision \([^\n)]*{DECISION_DATE}[^\n)]*\), on (?=Q[1-9][0-9]*:)"
+    r"|answered (?=Q[1-9][0-9]* [\"“]))"
+)
+DECISION_PREAMBLE = re.compile(
+    rf"^{DECISION_DATE}(?: \([^\n)]*\))?:[ \t]*"
+    r"(?:(?:The )?(?:Director|Owner) answered (?=Q[1-9][0-9]* [\"“](?:yes|no)[\"”]:))?"
+)
+DECISION_REFERENCE = re.compile(
+    r"^Q[1-9][0-9]* is answered by this decision\."
+    r"|\bwhich settles Q[1-9][0-9]* with no change\.",
+    re.MULTILINE,
+)
+DECISION_ENTRY = re.compile(
+    rf"^- \**(?P<number>Q[1-9][0-9]*)\** \([ \t]*(?P<url>{COMMENT_URL.pattern})[ \t]*\)"
+    r"[^:\n]*:[ \t]*(?P<content>[^\n]+)",
+    re.MULTILINE,
 )
 
 
-def recorded_decision(text: str) -> re.Match[str] | None:
-    return DECISION_HEADING.match(text.lstrip().lstrip("*"))
+def decision_text(body: str) -> str:
+    return re.sub(r"^## Agent Comments\r?\n[ \t]*\r?\n", "", body.lstrip()).lstrip("*")
 
 
-def decision_parts(body: str, decision: re.Match[str]) -> tuple[str | None, str]:
-    """A heading's leading Q ID, if any, and the text it records."""
-    content = body.lstrip().lstrip("*")[decision.end():].replace("*", "").strip(" ,:\t\r\n")
+def recorded_decision(body: str, question_url: str | None = None) -> re.Match[str] | None:
+    if question_url is None:
+        return DECISION_HEADING.match(body.lstrip().lstrip("*"))
+    text = decision_text(body)
+    decision = LINKED_DECISION.match(text) or HISTORICAL_DECISION.match(text) or DECISION_HEADING.match(text)
+    if decision or not re.match(r"^(?:Director|Owner) decisions \([^\n)]+\):", text):
+        return decision
+    entry = next((entry for entry in DECISION_ENTRY.finditer(text) if entry["url"] == question_url), None)
+    return DECISION_HEADING.match(f"Director decision {entry['number']}: {entry['content']}") if entry else None
+
+
+def decision_parts(decision: re.Match[str], *, historical: bool = False) -> tuple[str | None, str]:
+    content = decision.string[decision.end():].replace("*", "").strip(" ,:\t\r\n")
+    if historical:
+        content = DECISION_PREAMBLE.sub("", content)
     leading = QUESTION.match(content)
     content = re.sub(r"^Q[1-9][0-9]*\s*[:=,.—-]?\s*", "", content)
+    if historical:
+        content = re.sub(rf'^("[^"\n]+"|“[^”\n]+”) \({DECISION_DATE}\)\.?', r"\1", content)
+        reference = DECISION_REFERENCE.search(content)
+        leading = leading or (QUESTION.search(reference[0]) if reference else None)
     return leading[0] if leading else None, re.sub(r"https://\S+", "", content).strip()
 
 
@@ -46,11 +86,15 @@ def deferred(content: str) -> bool:
     return re.fullmatch(r"(?i)[\"'“”]*(?:later|not now|not yet|waiting|pending)[\"'“”\s.;!—-]*", paragraph) is not None
 
 
-def edit_option(body: str) -> str | None:
-    decision = recorded_decision(body)
+def edit_option(body: str, question_url: str | None = None) -> str | None:
+    decision = recorded_decision(body, question_url)
     if decision is None:
         return None
-    content = decision_parts(body, decision)[1].partition("\n")[0]
+    return selected_edit(decision_parts(decision, historical=question_url is not None)[1])
+
+
+def selected_edit(content: str) -> str | None:
+    content = content.partition("\n")[0]
     if len(re.findall(r'\boption ["“]', content, re.I)) != 1:
         return None
     selection = re.match(
@@ -61,7 +105,7 @@ def edit_option(body: str) -> str | None:
 
 def substantive_decision(body: str) -> bool:
     decision = recorded_decision(body)
-    return decision is not None and not deferred(decision_parts(body, decision)[1]) and edit_option(body) is None
+    return decision is not None and not deferred(decision_parts(decision)[1]) and edit_option(body) is None
 
 
 def questions(comments: list[dict[str, Any]], owner: str, decision_authors: Iterable[str],
@@ -79,10 +123,13 @@ def questions(comments: list[dict[str, Any]], owner: str, decision_authors: Iter
         answers = []
         for answer in [*comments[i + 1 :], *related_comments]:
             author = (answer.get("author") or "").casefold()
-            text = answer.get("body", "").lstrip().lstrip("*")
-            decision = recorded_decision(answer.get("body", ""))
+            text = decision_text(answer.get("body", ""))
+            decision = recorded_decision(text, question["url"])
             recorded = decision is not None
-            heading_number = (decision["number"] or decision["parenthetical_number"]) if decision else None
+            fields = decision.groupdict() if decision else {}
+            if fields.get("source") and fields["source"] != question["url"]:
+                continue
+            heading_number = fields.get("number") or fields.get("parenthetical_number")
             if heading_number and heading_number != number:
                 continue
             authorized = author == owner or (
@@ -90,11 +137,11 @@ def questions(comments: list[dict[str, Any]], owner: str, decision_authors: Iter
             )
             if recorded_decisions_only and not recorded:
                 continue
-            leading_number, content = decision_parts(answer.get("body", ""), decision) if decision else (None, "")
+            leading_number, content = decision_parts(decision, historical=True) if decision else (None, "")
             decision_number = heading_number or leading_number
             if recorded and deferred(content):
                 continue
-            if not include_edit_requests and edit_option(answer.get("body", "")) is not None:
+            if not include_edit_requests and recorded and selected_edit(content) is not None:
                 continue
             numbered = (
                 recorded and number is not None and numbers[number] == 1

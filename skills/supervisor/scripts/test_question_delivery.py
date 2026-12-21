@@ -61,6 +61,62 @@ class DeliveryTests(unittest.TestCase):
     def remaining(self, *records: dict) -> set[str]:
         return {q["url"] for q in delivery.inventory(self.questions, list(records), self.owner, self.authors)["questions"]}
 
+    def test_historical_decisions_remove_only_answered_questions(self) -> None:
+        target, other = self.questions[:2]
+        number, other_number = (delivery.question_id(q["body"]) for q in (target, other))
+        reference = target["url"]
+        stamp = "March 4, 2025, about 2:20 PM ET"
+        records = (
+            f'Director decision, {stamp}: **{number}, use blue.** The Director agreed.',
+            f'**Director decision, {stamp}** (planning session): The Director answered {number} "yes": use blue.',
+            f'Director answered {number} "use blue" ({stamp}).',
+            f'Director answer on {number} ({reference} ), planning session, {stamp}: "Use blue."',
+            f'Director decision on {number} palette ({reference} ), planning session, {stamp}: "Use blue."',
+            f'Director decision (planning session, {stamp}), on {number}: "Use blue."',
+            f'Director decision (planning session, {stamp}), after the checks: use blue.\n\n'
+            f'{number} is answered by this decision.',
+            f'Director decision, {stamp}: the gray palette is shelved, which settles {number} with no change.',
+            f'## Agent Comments\r\n\r\n**Director decision: {number}, use blue.**',
+            f'Director decisions (planning session, {stamp}):\n\n'
+            f'- **{number}** ( {reference} ): "Use blue."\n'
+            f'- **{other_number}** ({other["url"]}): "Not yet."',
+        )
+        for body in records:
+            with self.subTest(body=body):
+                self.assertEqual(self.remaining(self.record(body)), {q["url"] for q in self.questions[1:]})
+
+    def test_historical_decisions_preserve_answer_guards(self) -> None:
+        target, other = self.questions[:2]
+        number, other_number = (delivery.question_id(q["body"]) for q in (target, other))
+        prefix = "Director decision, March 4, 2025, about 2:20 PM ET:"
+        bodies = (
+            f'{prefix} **{number}, later.**',
+            f'{prefix} **{number}, option "Edit the question".**',
+            f'{prefix} **{number}, {other_number} and blue are discussed together.**',
+            f'{prefix} build a sample first.\n\n- {number} stays open until the Director sees it.',
+            f'{prefix} the sample is ready. See {number} for background.',
+            f'{prefix} ship the sample first. We still need the Director\'s choice on {number}.',
+            f'{prefix} ship the sample, which settles {number} only after the Director sees it.',
+            f'{prefix} a reviewer answered {number}, but the Director still has to choose.',
+            f'{prefix} Rowan answered {number} "yes": use blue.',
+            f'Director decision: on {number} we still need a sample.',
+            f'{prefix} Under the Director\'s choice on {number}, which is still pending, we wait.',
+            f'{prefix} Under Rowan\'s choice on {number}, the blue pieces cannot go ahead now.',
+            f'Director decision on {number} still needed ({target["url"]}), planning session, March 4, 2025: use blue?',
+            f'Director decision on {number} palette ({other["url"]}), planning session, March 4, 2025: "Use blue."',
+            f'Director decisions (planning session):\n\n- **{number}** ({other["url"]}): "Use blue."',
+            f'Director answered {number} "not yet" (March 4, 2025, about 2:20 PM ET).',
+            f'> {prefix} **{number}, use blue.**',
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                self.assertIn(target["url"], self.remaining(self.record(body)))
+        decision = f'{prefix} **{number}, use blue.**'
+        self.assertIn(target["url"], self.remaining(self.record(decision, author="outsider")))
+        duplicate = {**target, "url": target["url"] + "9", "id": int(str(target["id"]) + "9")}
+        answers = delivery.oq.questions([target, duplicate, self.record(decision)], self.owner, self.authors)
+        self.assertEqual([answer["status"] for answer in answers], ["needs_review", "needs_review"])
+
     def record(self, body: str, **changes) -> dict:
         return {"author": self.authors[0], "body": body, "created_at": self.fixture["observed_at"],
                 "url": "https://github.com/example/direction/issues/1#issuecomment-9001", **changes}
