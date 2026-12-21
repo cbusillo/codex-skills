@@ -37,6 +37,7 @@ from session_record import load_ledger, normalize_ledger_entry, session_status
 SCRIPTS = Path(__file__).resolve().parent
 GH_PLAN = SCRIPTS.parents[1] / "github/scripts/gh-plan.py"
 UNRESOLVED_CELLS_DECISION = release.UNRESOLVED_CELLS_DECISION
+RECOVER_ENDED_FLAG = "--recover-ended"
 
 if TYPE_CHECKING:
     from skills.github.scripts.github_catalog_health import MARKER as OPERATION_MARKER
@@ -546,7 +547,12 @@ def closeout(args: argparse.Namespace, operation: Operation) -> None:
             except (ValueError, OSError, SubprocessError) as error:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise GateFailed("process_exit", str(error)) from error
+                    reason = str(error)
+                    if (isinstance(error, session_liveness.SourceTTYBusy) and not entry.get("recovery")
+                            and session_liveness.process_absent(entry.get("pid"))):
+                        reason += (". If the work on its TTY started after the source exited, retry "
+                                   f"session_closeout.py with {RECOVER_ENDED_FLAG} using the same evidence.")
+                    raise GateFailed("process_exit", reason) from error
                 time.sleep(min(0.25, remaining))
 
     with closure.ownership(args.session_id, create=True):
@@ -636,7 +642,7 @@ def main() -> int:
     parser.add_argument("--handoff-url", help="explicit posted handoff after source verification, including a different work issue")
     parser.add_argument("--unresolved-cells-decision", metavar="URL",
                         help="Apply Q1354 only to unresolved code-mode cells after fresh exact claim-release checks")
-    parser.add_argument("--recover-ended", action="store_true", help="Recover a claim-free gone or proven handed-off generation")
+    parser.add_argument(RECOVER_ENDED_FLAG, action="store_true", help="Recover a claim-free gone or proven handed-off generation")
     parser.add_argument("--successor-session", help="Exact successor ledger row of a handed-off lead; its workers and Current Status actors move to it")
     parser.add_argument("--exit-seconds", type=float, default=30)
     args = parser.parse_args()

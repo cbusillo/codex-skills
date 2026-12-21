@@ -24,6 +24,10 @@ class ClaudeArguments(NamedTuple):
     prefix_resume: str | None
 
 
+class SourceTTYBusy(ValueError):
+    pass
+
+
 def native_uuid(value):
     """Canonical identity for the UUID forms accepted by native ThreadId parsing."""
     if not isinstance(value, str):
@@ -572,7 +576,7 @@ def verify_process_exit(entry, *, rows=None, ended_at=None, started_at=None,
                     continue
                 raise ValueError("process birth is unavailable; terminal kept") from error
             if not newer:
-                raise ValueError("source PID (possibly reused) or work on its TTY remains; preserve claims and verify native identity")
+                raise SourceTTYBusy("source PID (possibly reused) or work on its TTY remains; preserve claims and verify native identity")
         owner_known = replacement_owner is not None and replacement_owner(pid)
         if replacement_owner is not None and not owner_known:
             raise ValueError("process belongs to no verified new TTY owner; terminal kept")
