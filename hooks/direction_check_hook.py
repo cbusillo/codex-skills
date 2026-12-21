@@ -492,7 +492,6 @@ def quota_reminder() -> str:
 def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime_catchup: bool = False,
          turn: bool = False) -> int:
     if turn:
-        # No per-prompt reminder; sessions started with the earlier hooks.json still pass --turn.
         return 0
     try:
         if os.environ.get("CLAUDECODE") == "1":
