@@ -1951,7 +1951,7 @@ def test_close_not_planned_refuses_direction_milestone_work_without_owner_commen
         directive = re.findall(r'"([^"]+)"', message)[-1]
         _, calls, _ = owner_decision_close(
             reason="not_planned", milestone="Holds in use",
-            comments=[recorded_decision("Director") | {"body": directive}], reactions=[approving_reaction()],
+            comments=[owner_comment("owner", "2026-09-21T00:00:00Z") | {"body": directive}],
         )
         assert "close" in calls, calls
     else:
