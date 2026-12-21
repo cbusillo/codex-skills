@@ -228,7 +228,7 @@ def validate_revision(
     edit_urls = {
         comment["url"]
         for comment in [*comments, *related]
-        if comment["url"] in question["answers"] and (reader.edit_option(comment["body"]) or "").casefold() in options
+        if comment["url"] in question["answers"] and (reader.edit_option(comment["body"], args.url) or "").casefold() in options
     }
     if set(question["answers"]) - edit_urls:
         raise ValueError("question has a final answer or no matching recorded Edit option; do not revise it")
