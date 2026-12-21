@@ -345,7 +345,7 @@ When asking, follow [Director Questions](#director-questions).
   Keep the original GitHub comment link alongside its Q ID.
 - When the Director's answer to a multi-option question can be read two ways,
   say back the chosen and rejected options in one line before recording the
-  `Director decision:`. Before asking again, or saying no decision exists,
+  decision. Before asking again, or saying no decision exists,
   search `repo:OWNER/direction` and the item's newest Current Status and
   linked issues for a Director decision.
 - Once the Director agrees to something, carry it out and land it. Wait for the Director only when they asked you to, or when a stop boundary applies. Never add a "show the Director first" step they didn't ask for. When the Director does ask you to wait, say what is waiting and what ends the wait.
@@ -357,10 +357,9 @@ When asking, follow [Director Questions](#director-questions).
   question queue below. `gh-plan.py wait`, `create --waiting-for` and
   `gh-pr.py ready` refuse an unasked one and name the fix
   ([wait records](../github/references/cli-reference.md#planning-claim)). A
-  hold the Director set or agreed to links the Director's own comment or its
-  `Director decision:` record instead; record a decision made in chat that way
-  first. A wait record or a plain comment alone never reaches the Director; the
-  Supervisor raises an unlinked wait at its next check.
+  hold the Director set or agreed to links the Director's own comment or the
+  recorded answer to the numbered question. The Supervisor raises an
+  unlinked wait at its next check.
 - When your own question proposes a different method or scope, everything that
   depends on the answer waits, including closing the issue. Continue only
   independent work.

@@ -39,6 +39,6 @@ as code when prose must name them, and describe their meaning in these words.
 fails when the old role words return in prose.
 
 New question comments use `Director question:`. For decisions, see
-[Director questions](talking-with-the-director.md#director-questions).
+[Decisions, holds, and work state](talking-with-the-director.md#decisions-holds-and-work-state).
 Readers continue accepting the historical `Owner question:` and
 `Owner decision:` spellings. Never edit existing GitHub comments to migrate them.

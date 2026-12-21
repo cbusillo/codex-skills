@@ -171,7 +171,7 @@ def unasked_director_message(owner: str, waiting_for: str, queue: str | None) ->
             f"{f' registered in {queue}' if queue else ''}. Ask first: post a comment starting `Director question:` "
             "on the issue that states the step, your recommendation and what happens after it (the comment helpers "
             f"number it), {register}then record the wait with --ask-url QUESTION_URL. If the Director "
-            "already set or agreed to this hold, link the Director's own comment or its `Director decision:` record "
+            "already set or agreed to this hold, link the Director's own comment or its recorded answer "
             'instead. If the current step is a timer or someone else\'s, name that first and the Director after "then".')
 
 

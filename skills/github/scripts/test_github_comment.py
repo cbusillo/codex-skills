@@ -27,6 +27,7 @@ os.environ["GH_WITH_ENV_TOKEN_EXPECTED_LOGIN"] = "fixture-automation"
 
 import github_api
 import github_comment
+from github_plan_status import questions as question_reader
 from skills.direction.scripts import question_id as question_counter
 from skills.people.scripts import resolve_person
 from github_fixture_support import api_failure, api_success, with_call_stub
@@ -1477,6 +1478,13 @@ def test_decision_writer_posts_valid_decision_and_withdrawal() -> None:
 
     with_call_stub(recording_callback(posted), run)
     assert posted == bodies
+    question = {"id": 1000, "url": "https://github.com/owner/repo/issues/42#issuecomment-1000",
+                "author": "fixture-automation", "body": "Director question: Q1234. Proceed?"}
+    for body in posted[:2]:
+        answer_url = "https://github.com/owner/repo/issues/42#issuecomment-1001"
+        answer = {"id": 1001, "url": answer_url, "author": "fixture-automation", "body": body}
+        result = question_reader.questions([question, answer], "owner", {"fixture-automation"}, recorded_decisions_only=True)
+        assert result[0]["answers"] == [answer_url]
 
 
 def test_personal_question_uses_chat_id_before_exact_text_approval() -> None:
