@@ -34,16 +34,16 @@ LINKED_DECISION = re.compile(
     rf"[^\n:]*?\bsession\b[^\n:,]*, {DECISION_DATE}:[ \t]*(?=[\"“])"
 )
 HISTORICAL_DECISION = re.compile(
-    rf"^(?:Director|Owner) (?:decision and outside message{DECISION_NUMBER}{DECISION_END}|answered (?=Q[1-9][0-9]* [\"“]))"
+    rf"^(?:Director|Owner) (?:decision \([^\n)]*{DECISION_DATE}[^\n)]*\), on (?=Q[1-9][0-9]*:)"
+    r"|answered (?=Q[1-9][0-9]* [\"“]))"
 )
 DECISION_PREAMBLE = re.compile(
-    rf"^(?:{DECISION_DATE}(?: \([^\n)]*\))?:[ \t]*"
-    r"(?:(?:The (?:Director|Owner)|[A-Z][a-z]+) answered (?=Q[1-9][0-9]* [\"“](?:yes|no)[\"”]:))?|on (?=Q))"
+    rf"^{DECISION_DATE}(?: \([^\n)]*\))?:[ \t]*"
+    r"(?:(?:The )?(?:Director|Owner) answered (?=Q[1-9][0-9]* [\"“](?:yes|no)[\"”]:))?"
 )
 DECISION_REFERENCE = re.compile(
     r"^Q[1-9][0-9]* is answered by this decision\."
-    r"|\bwhich settles Q[1-9][0-9]*(?: with no change)?\."
-    r"|(?:^|(?<=\. ))Under [^\n:]+['’]s choice on Q[1-9][0-9]*, [^,\n.]+ go ahead now\b",
+    r"|\bwhich settles Q[1-9][0-9]* with no change\.",
     re.MULTILINE,
 )
 DECISION_ENTRY = re.compile(
@@ -61,7 +61,7 @@ def recorded_decision(body: str, question_url: str | None = None) -> re.Match[st
     if question_url is None:
         return DECISION_HEADING.match(body.lstrip().lstrip("*"))
     text = decision_text(body)
-    decision = LINKED_DECISION.match(text) or DECISION_HEADING.match(text) or HISTORICAL_DECISION.match(text)
+    decision = LINKED_DECISION.match(text) or HISTORICAL_DECISION.match(text) or DECISION_HEADING.match(text)
     if decision or not re.match(r"^(?:Director|Owner) decisions \([^\n)]+\):", text):
         return decision
     entry = next((entry for entry in DECISION_ENTRY.finditer(text) if entry["url"] == question_url), None)

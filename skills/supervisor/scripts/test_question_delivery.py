@@ -76,8 +76,6 @@ class DeliveryTests(unittest.TestCase):
             f'Director decision (planning session, {stamp}), after the checks: use blue.\n\n'
             f'{number} is answered by this decision.',
             f'Director decision, {stamp}: the gray palette is shelved, which settles {number} with no change.',
-            f'Director decision and outside message (planning session, {stamp}): "Send it".\n\n'
-            f'The sample is ready. Under the Director\'s choice on {number}, the blue pieces go ahead now.',
             f'## Agent Comments\r\n\r\n**Director decision: {number}, use blue.**',
             f'Director decisions (planning session, {stamp}):\n\n'
             f'- **{number}** ( {reference} ): "Use blue."\n'
@@ -100,7 +98,10 @@ class DeliveryTests(unittest.TestCase):
             f'{prefix} ship the sample first. We still need the Director\'s choice on {number}.',
             f'{prefix} ship the sample, which settles {number} only after the Director sees it.',
             f'{prefix} a reviewer answered {number}, but the Director still has to choose.',
+            f'{prefix} Rowan answered {number} "yes": use blue.',
+            f'Director decision: on {number} we still need a sample.',
             f'{prefix} Under the Director\'s choice on {number}, which is still pending, we wait.',
+            f'{prefix} Under Rowan\'s choice on {number}, the blue pieces cannot go ahead now.',
             f'Director decision on {number} still needed ({target["url"]}), planning session, March 4, 2025: use blue?',
             f'Director decision on {number} palette ({other["url"]}), planning session, March 4, 2025: "Use blue."',
             f'Director decisions (planning session):\n\n- **{number}** ({other["url"]}): "Use blue."',
