@@ -1443,6 +1443,8 @@ def test_decision_writer_refuses_unmatched_headings_before_writing() -> None:
     refused = (
         'Director decision: "Proceed."',
         'Owner decision Q1234 and Q1235: "Proceed."',
+        'Director decision Q1234 (also Q1235): "Proceed."',
+        'Director decision Q1234, Q1235: "Proceed."',
         'Director decision: Q1234 and Q1235, "Proceed."',
         'Director decision, December 20, 2026: Q1234, "Proceed."',
         '## Agent Comments\r\n\r\n**Owner decision:** "Proceed."',
@@ -1467,6 +1469,7 @@ def test_decision_writer_refuses_unmatched_headings_before_writing() -> None:
 def test_decision_writer_posts_valid_decision_and_withdrawal() -> None:
     bodies = [
         'Director decision Q1234:\n\n> "Proceed after Q1235 is resolved."',
+        'Director decision Q1234: Proceed after Q1235 is resolved.',
         'Owner decision: Q1234, "Proceed."',
         "Q1234 withdrawn by the Supervisor. Replaced by Q1235.",
     ]
@@ -1480,9 +1483,9 @@ def test_decision_writer_posts_valid_decision_and_withdrawal() -> None:
     assert posted == bodies
     question = {"id": 1000, "url": "https://github.com/owner/repo/issues/42#issuecomment-1000",
                 "author": "fixture-automation", "body": "Director question: Q1234. Proceed?"}
-    for body in posted[:2]:
+    for decision_body in posted[:-1]:
         answer_url = "https://github.com/owner/repo/issues/42#issuecomment-1001"
-        answer = {"id": 1001, "url": answer_url, "author": "fixture-automation", "body": body}
+        answer = {"id": 1001, "url": answer_url, "author": "fixture-automation", "body": decision_body}
         result = question_reader.questions([question, answer], "owner", {"fixture-automation"}, recorded_decisions_only=True)
         assert result[0]["answers"] == [answer_url]
 

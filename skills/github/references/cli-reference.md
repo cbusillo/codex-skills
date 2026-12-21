@@ -2234,8 +2234,7 @@ malformed rather than ignoring its additional field.
   an agent adds. Never bypass a refusal through another tool.
   The Director decision route remains:
   a repository owner comment after the last issue-body edit whose first line is
-  `Close OWNER/REPO#<number> as not planned.` (optionally prefixed `Director decision: `
-  or `Owner decision: `). The reader also accepts a repository owner `+1` reaction after
+  `Close OWNER/REPO#<number> as not planned.`. The reader also accepts a repository owner `+1` reaction after
   that edit on an existing unedited comment starting with the exact first line
   `Director decision: Close OWNER/REPO#<number> as not planned.` The repository
   and number must match the issue being closed. Existing bare-number decisions

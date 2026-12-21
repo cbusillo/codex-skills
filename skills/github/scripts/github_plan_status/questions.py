@@ -95,15 +95,18 @@ def validate_decision_heading(body: str) -> None:
     text = decision_text(body)
     if not re.match(r"^(?:Director|Owner) decisions?\b", text):
         return
-    heading = re.split(r'["“\r\n]', text, maxsplit=1)[0]
     decision = recorded_decision(text)
-    if decision and len(QUESTION.findall(heading)) == 1:
+    if decision:
         leading, content = decision_parts(decision)
         numbered_heading = decision["number"] or decision["parenthetical_number"]
-        if numbered_decision_id(numbered_heading, leading, content, text):
+        heading = decision[0] if numbered_heading else text.partition("\n")[0]
+        if (len(QUESTION.findall(heading)) == 1
+                and not (numbered_heading and decision[0].endswith(",") and leading)
+                and numbered_decision_id(numbered_heading, leading, content, text)):
             return
     raise ValueError(
-        "For an approval without a question, link the Director's own comment. "
+        "Link the Director's own comment for a standalone approval. "
+        "For a question drafted after a chat decision, record the existing answer against its new Q ID. "
         "Post one decision comment per question using its Q ID and the Director's exact answer:\n"
         'Director decision Q1234:\n\n> "The Director\'s exact answer."'
     )
