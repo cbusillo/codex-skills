@@ -257,8 +257,7 @@ def check(repo: str, number: int, *, issue: dict[str, Any] | None = None, decisi
     if rows or gaps:
         lines.append("Read and answer each comment with a new reply on its thread (editing an older comment does "
                      "not count), or rerun once the threads are readable. Only the Director can close over them: "
-                     "rerun with --unanswered-decision linking the Director's comment on this issue, or a "
-                     "\"Director decision:\" record the Director approved with a thumbs-up. Do not close it another "
-                     "way.")
+                     "rerun with --unanswered-decision linking the Director's comment on this issue, or an "
+                     "existing \"Director decision:\" record the Director approved with a thumbs-up.")
     cause = "unanswered_comments" if rows else "coverage_unknown" if gaps else "missing_references"
     raise CloseAttentionError("\n".join(lines), cause=cause, payload={**result, "missing_references": missing})

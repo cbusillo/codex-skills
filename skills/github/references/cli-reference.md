@@ -1259,8 +1259,8 @@ uv run scripts/gh-plan.py wait 123 \
 A wait that the comment radar's Director-wait classifier reads as on the
 Director now is refused unless `--ask-url` links, by full comment URL, either a
 numbered `Director question:` or `Owner question:` registered in the
-Supervisor question queue, or the Director's own comment or a
-`Director decision:` record for a hold the Director set or agreed to. A wait
+Supervisor question queue, or the Director's own comment or an existing
+decision record for a hold the Director set or agreed to. A wait
 whose current step is a timer or someone else's ("Two weeks with no use, then
 the Director retires it") is not on the Director. A linked comment that cannot
 be read refuses the wait, and the refusal names it. The queue is `[questions] queue` in the private `skill-data/supervisor.toml`
@@ -2205,8 +2205,8 @@ malformed rather than ignoring its additional field.
   the body and rerun.
   Only the Director overrides:
   `--unanswered-decision COMMENT_URL` names a repository owner comment on
-  this issue after the newest such comment, or an unedited `Director decision:`
-  record there that the repository owner approved with `+1`. `gh-issue close`
+  this issue after the newest such comment, or an existing unedited
+  `Director decision:` record there that the repository owner approved with `+1`. `gh-issue close`
   runs the same check and takes the same flag. An unapproved decision record's
   refusal names the repository owner, the exact comment to react to and the
   retry argument; a reaction on a neighboring comment does not approve it.
@@ -2234,9 +2234,8 @@ malformed rather than ignoring its additional field.
   an agent adds. Never bypass a refusal through another tool.
   The Director decision route remains:
   a repository owner comment after the last issue-body edit whose first line is
-  `Close OWNER/REPO#<number> as not planned.` (optionally prefixed `Director decision: `
-  or `Owner decision: `), or a repository owner `+1` reaction after
-  that edit on an unedited comment starting with the exact first line
+  `Close OWNER/REPO#<number> as not planned.`. The reader also accepts a repository owner `+1` reaction after
+  that edit on an existing unedited comment starting with the exact first line
   `Director decision: Close OWNER/REPO#<number> as not planned.` The repository
   and number must match the issue being closed. Existing bare-number decisions
   and the legacy `Owner decision:` spelling remain accepted. Other accounts, comment
