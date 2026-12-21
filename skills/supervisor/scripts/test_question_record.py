@@ -568,7 +568,8 @@ class QuestionRecordTests(unittest.TestCase):
             f'Director decisions (planning session):\n\n- {view["question_id"]} ({self.source["url"]}): '
             f'option "{value["options"][-1]["answer"]}".'
         )
-        record.validate_revision([self.source, decision], [], self.args, view, {AUTHOR})
+        decision["author"] = self.args.owner
+        record.validate_revision([self.source, decision], [], self.args, view, {AUTHOR, self.args.owner})
 
     def test_edit_exception_refuses_final_withdrawn_ambiguous_stale_and_foreign_sources(self) -> None:
         value, decision = self.edit_fixture()
