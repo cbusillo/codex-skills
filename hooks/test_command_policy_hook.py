@@ -1022,7 +1022,7 @@ class CommandPolicyHookTests(unittest.TestCase):
                         self.assertTrue(Path(shown).is_file(), shown)
 
     def test_the_block_message_shows_the_resolved_replacement_and_it_is_allowed(self) -> None:
-        result = bash("gh issue list")
+        result = bash("gh project list")
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("$CODE_HOME", result.stderr)
         shown = next(line for line in result.stderr.splitlines() if line.startswith("Run instead: "))
@@ -1126,6 +1126,19 @@ class CommandPolicyHookTests(unittest.TestCase):
                 result = bash(line)
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(matched, result.stderr)
+
+    def test_issue_reads_and_one_checks_read_run_but_watching_checks_does_not(self) -> None:
+        for line in ("gh issue list --repo o/r", "gh search issues repo:o/r", "gh pr checks 17 --repo o/r --json name"):
+            with self.subTest(line=line):
+                self.assertEqual((bash(line).returncode, bash(line).stderr), (0, ""))
+        for line in (
+            "gh pr checks 17 --watch", "gh pr checks 17 \\\n  --watch",
+            "gh-with-env-token pr checks 17 --watch --interval 30", 'gh pr checks 17 "$watch"',
+        ):
+            with self.subTest(line=line):
+                result = bash(line)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("prefer-gh-pr-checks-helper", result.stderr)
 
     def test_other_tools_and_unreadable_events_are_let_through(self) -> None:
         self.assertEqual(run_hook(json.dumps({"tool_name": "Read", "tool_input": {}})).returncode, 0)

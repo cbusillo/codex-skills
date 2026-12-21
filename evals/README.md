@@ -64,8 +64,8 @@ mutations. A real interactive merge and CI watch remain separate acceptance
 evidence.
 
 Cases under `multi-turn/` use `turns.yaml`, which only the direct runner reads,
-and grade each turn on its own: a skill loaded in an earlier turn does not
-cover a later step. A quiet turn must load nothing, and `/compact` as a turn
+and grade each turn: a skill loaded in an earlier turn covers a later step
+until a compaction. A quiet turn must load nothing, and `/compact` as a turn
 compacts a Claude Code session before the next step. Claude Code turns run in
 one stream-json process without session persistence. Codex turns resume a
 session recorded in a per-run `CODEX_HOME` that links only `auth.json`, so the

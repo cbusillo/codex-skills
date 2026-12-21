@@ -118,7 +118,8 @@ Rules for this brief (every Supervisor brief carries them):
   comments. Existing data, review and production boundaries still apply.
 - Keep the item's Current Status current. When the item is done or handed
   off, close out with [work-closeout](../../work-closeout/SKILL.md) and end
-  with a standalone, unqualified final line: Safe to exit: yes
+  with its true verdict as a standalone final line in the form it defines; a
+  yes is exactly: Safe to exit: yes
 - Unless your brief delegates worker launches as a milestone lead, request a
   parallel session through the child's Current Status, updated
   with `gh-plan.py update-section`: `Next actor: agent:<launching-lead-native-id>`
@@ -164,7 +165,7 @@ How a lead works:
 4. Watch and review workers through handoff comments, issue status and the routine digest; leave diffs, CI logs, implementation, tests and the review of record to workers. Nudge stalls, record decisions and keep each issue's Current Status current. Close your workers with session_closeout.py on the same ledger, passing your native id as --supervisor-session; all existing claim, handoff, process and terminal checks apply. Recover a partial launch before dispatching more work. The Supervisor adopts your rows if you cannot continue.
 5. Idle at the native prompt between events so messages reach you. Reuse worker-finish notices, the existing foreign watch narrowed to the milestone's repositories, and native message delivery; use a rare backstop check every few hours, not a continuous turn or cache-warming schedule. On each wake, handle finished workers and new messages, scan child statuses naming your native id, then refill available capacity. Preserve coverage gaps as UNKNOWN. Reach the Supervisor only by setting the item's Current Status to `Next actor: agent:supervisor` with the action, which its routine check surfaces; never send text into the Supervisor's terminal, where it reads as the Director's own input.
 Hand off before context wears out: at the [digest's handoff point](../scripts/routine_check.py) (`LEAD_HANDOFF_*`), post a handoff on your anchor and set `Next actor: agent:supervisor`. Those limits are one night's judgment (https://github.com/cbusillo/direction/issues/98#issuecomment-6772030903), judged at the weekly audit.
-6. When an item needs a person, record its wait, follow the shared brief rules for Director questions and Asking a Client for Client questions, and move to independent milestone work. When nothing is actionable, keep waits and the next actor current and remain idle for events. When the assignment is done or handed off, close out with work-closeout and end with a standalone final line: Safe to exit: yes
+6. When an item needs a person, record its wait, follow the shared brief rules for Director questions and Asking a Client for Client questions, and move to independent milestone work. When nothing is actionable, keep waits and the next actor current and remain idle for events. When the assignment is done or handed off, close out with work-closeout and end with its true verdict as a standalone final line in the form work-closeout defines; a yes is exactly: Safe to exit: yes
 
 At the shared PR cap, brief finishing work first. Workers with finished branches record unopened branches on their issues. Use other repositories in scope below the cap; report nothing actionable only when none has available work.
 

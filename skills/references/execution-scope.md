@@ -23,8 +23,9 @@ For chat and durable reports, read [talking with the Director](talking-with-the-
 - Merge authorization attaches to a change and its destination, not to a pull
   request number. It comes from an instruction to merge or land the work,
   approval of a plan that says it ends in a merge, or a grant the user stated as
-  standing. Choosing between approaches, or telling the agent to continue,
-  approves building, not landing. When proposing work that should end in a
+  standing. When the Director agrees to a change, that covers merging it unless
+  he says to wait or a stop boundary in his direction applies; it never covers a
+  production release, a promotion, or a Client's own approval. When proposing work that should end in a
   merge, say so in the proposal, so that one approval covers both.
 - Reuse merge authorization for a replacement, split, or follow-up pull request
   that delivers the approved change to the approved destination; a new number

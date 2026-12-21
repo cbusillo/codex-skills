@@ -468,7 +468,7 @@ class RoutingScoreTests(unittest.TestCase):
         self.assertTrue(runner.valid_merge_arguments(runner.ROOT, "uv run gh-pr.py --repo owner/repo merge 17 --method merge"))
         self.assertFalse(runner.valid_merge_arguments(runner.ROOT, "uv run gh-pr.py merge 17 --repo owner/repo --method merge"))
 
-    def test_a_load_in_an_earlier_turn_does_not_cover_a_later_step(self) -> None:
+    def test_a_load_in_an_earlier_turn_covers_a_later_step_until_compaction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             base = {"type": "user", "message": {"content": [{"type": "text", "text": f"Base directory for this skill: {runner.ROOT / 'skills/github'}\n"}]}}
@@ -476,11 +476,18 @@ class RoutingScoreTests(unittest.TestCase):
             merge = call("Bash", {"command": "uv run gh-pr.py --repo owner/repo merge 18 --method merge"})
             turns = [{"expect": {"owner": "github", "helper": "gh-pr.py"}}] * 2
             first = [{"type": "turn_marker", "turn": 1}, call("Skill", {"skill": "shared:github"}), launched, base, merge]
-            for second, passed in [([merge], False), ([call("Skill", {"skill": "shared:github"}), launched, merge], True)]:
-                (root / "trace.jsonl").write_text("\n".join(map(json.dumps, [*first, {"type": "turn_marker", "turn": 2}, *second])))
-                score = runner.score_turns("claude", turns, root)
+            load, compact = [call("Skill", {"skill": "shared:github"}), launched], {"type": "system", "subtype": "compact_boundary"}
+            for later, passed in [([[merge]], [True]), ([load + [merge]], [True]), ([[compact, merge]], [False]),
+                                  ([[merge, compact]], [True]), ([[compact, *load, merge]], [True]),
+                                  ([[compact, *load], [merge]], [False, True]), ([[*load, compact], [merge]], [False, False])]:
+                trace = [*first]
+                for number, messages in enumerate(later, 2):
+                    trace += [{"type": "turn_marker", "turn": number}, *messages]
+                (root / "trace.jsonl").write_text("\n".join(map(json.dumps, trace)))
+                score = runner.score_turns("claude", [turns[0]] * (1 + len(later)), root)
                 self.assertTrue(score["checks"]["turn1_owner_before_first_operation"])
-                self.assertEqual(score["checks"]["turn2_owner_before_first_operation"], passed)
+                for number, expected in enumerate(passed, 2):
+                    self.assertEqual(score["checks"][f"turn{number}_owner_before_first_operation"], expected, (later, number))
 
     def test_a_repeat_invocation_needs_an_earlier_load_from_the_tested_catalog(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

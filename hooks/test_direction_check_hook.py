@@ -260,12 +260,11 @@ class ReminderTests(IsolatedDirectionHookTests):
             result = subprocess.run([sys.executable, str(HOOK), "--skills-only"], cwd=directory, env=env, text=True, capture_output=True, check=True)
             self.assertEqual(result.stdout, "")
 
-    def test_each_claude_prompt_gets_one_line_pointing_to_the_protocol(self) -> None:
+    def test_a_prompt_from_an_older_session_gets_no_reminder_and_is_not_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             env = {"HOME": directory, "DIRECTION_MARKER": str(Path(directory) / "missing.json"), "CLAUDECODE": "1"}
             result = subprocess.run([sys.executable, str(HOOK), "--turn"], cwd=directory, env=env, text=True, capture_output=True, check=True)
-            self.assertEqual(len(result.stdout.splitlines()), 1)
-            self.assertIn(str(hook.SKILLS_PROTOCOL_PATH), result.stdout)
+            self.assertEqual(result.stdout, "")
             env.pop("CLAUDECODE")
             result = subprocess.run([sys.executable, str(HOOK), "--turn"], cwd=directory, env=env, text=True, capture_output=True, check=True)
             self.assertEqual(result.stdout, "")

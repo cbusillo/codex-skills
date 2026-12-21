@@ -78,26 +78,6 @@ commands:
     purpose: Closes a milestone only when no open issue or pull request remains assigned.
 policy:
   command_policies:
-    - id: prefer-gh-plan-index-for-issue-list
-      match:
-        argv_prefix: ["gh", "issue", "list"]
-      action: require_preferred
-      message: Raw `gh issue list` misses the planning helper's compact fields, inventory coverage, issue-only filtering, and stable REST pagination. Use the GitHub plan helper for issue indexes.
-      preferred:
-        - kind: script
-          path: ../github/scripts/gh-plan.py
-          example_argv: ["uv", "run", "../github/scripts/gh-plan.py", "index"]
-          purpose: Lists issues with compact status, label, and milestone fields while excluding pull requests.
-    - id: prefer-gh-plan-search-for-issue-search
-      match:
-        argv_prefix: ["gh", "search", "issues"]
-      action: require_preferred
-      message: Raw `gh search issues` skips the planning helper's normalized output and stale/duplicate plan cues. Use the GitHub plan helper for planning discovery.
-      preferred:
-        - kind: script
-          path: ../github/scripts/gh-plan.py
-          example_argv: ["uv", "run", "../github/scripts/gh-plan.py", "search", "<query>"]
-          purpose: Searches issues and pull requests with compact normalized output and state handling.
     - id: prefer-gh-plan-helper-for-project-commands
       match:
         argv_prefix: ["gh", "project"]
@@ -444,9 +424,7 @@ or tooling; reuse an overlapping canonical issue. Search open and closed issues
 across the repository owner's repositories, not only this one:
 `gh-plan.py search "<terms> user:<owner>" --state all`. Say what you found or
 what you searched. Read its full discussion before changing scope. Use existing
-routing, share and type label conventions; ask before
-creating labels other than the `friction` label that
-[task scope](../references/execution-scope.md) names.
+routing, share and type label conventions.
 
 Treat every human-authored title and body as immutable source material.
 Repository role grants permissions, not automation ownership of authored words.
