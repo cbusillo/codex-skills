@@ -38,16 +38,7 @@ as code when prose must name them, and describe their meaning in these words.
 `scripts/validate_role_words.py`
 fails when the old role words return in prose.
 
-New question and decision comments use `Director question:` and
-`Director decision:`. Readers continue accepting `Owner question:` and
-`Owner decision:` as read-only legacy spellings forever. Never edit existing
-GitHub comments to migrate them.
-Write new numbered decisions as `Director decision Q123:`. Queue readers also
-accept the forms already on record: legacy `Director decision (Q123):`,
-`Director decision Q123 (who, where, when):`,
-`Director decision on Q123, recorded by the Supervisor,` and
-`Director answer to Q123:`, including when their explanation mentions other Q IDs;
-an exact numbered heading settles only its own question, even with other links.
-To settle several questions, use the plain `Director decision:` heading and link
-each original question in that one record. A status note such as
-`Director decision Q123 pending` does not record a decision.
+New question comments use `Director question:`. For decisions, see
+[Director questions](talking-with-the-director.md#director-questions).
+Readers continue accepting the historical `Owner question:` and
+`Owner decision:` spellings. Never edit existing GitHub comments to migrate them.

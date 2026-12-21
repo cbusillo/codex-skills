@@ -81,6 +81,23 @@ def decision_parts(decision: re.Match[str], *, historical: bool = False) -> tupl
     return leading[0] if leading else None, re.sub(r"https://\S+", "", content).strip()
 
 
+def validate_decision_heading(body: str) -> None:
+    text = decision_text(body)
+    if not re.match(r"^(?:Director|Owner) decisions?\b", text):
+        return
+    heading = re.split(r'["“\r\n]', text, maxsplit=1)[0]
+    decision = recorded_decision(text)
+    if decision and len(QUESTION.findall(heading)) == 1:
+        leading, content = decision_parts(decision)
+        numbered_heading = decision["number"] or decision["parenthetical_number"]
+        if content.strip(".,:;= -") and (numbered_heading or (leading and set(QUESTION.findall(text)) == {leading[1:]})):
+            return
+    raise ValueError(
+        'Post one decision comment per question. Use its Q ID and quote the Director\'s exact answer:\n'
+        'Director decision Q1234:\n\n> "The Director\'s exact answer."'
+    )
+
+
 def deferred(content: str) -> bool:
     paragraph = re.split(r"\r?\n(?:[ \t]*\r?\n|[ \t]*(?:Question:|<!--))", content, maxsplit=1)[0]
     return re.fullmatch(r"(?i)[\"'“”]*(?:later|not now|not yet|waiting|pending)[\"'“”\s.;!—-]*", paragraph) is not None

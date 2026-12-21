@@ -1438,6 +1438,47 @@ def test_ordinary_comment_keeps_its_mentions() -> None:
     assert posted == [reply]
 
 
+def test_decision_writer_refuses_unmatched_headings_before_writing() -> None:
+    refused = (
+        'Director decision: "Proceed."',
+        'Owner decision Q1234 and Q1235: "Proceed."',
+        'Director decision: Q1234 and Q1235, "Proceed."',
+        'Director decision, December 20, 2026: Q1234, "Proceed."',
+        '## Agent Comments\r\n\r\n**Owner decision:** "Proceed."',
+        'Director decision Q1234:',
+    )
+    posted: list[str] = []
+
+    def run(_calls: list[dict[str, Any]]) -> None:
+        for body in refused:
+            try:
+                github_comment.comment("issue", 42, body, repo="owner/repo", gh_cmd="fake-gh")
+            except github_comment.CommentError as error:
+                assert error.failure.write_outcome == "not_started"
+                example = str(error).split("\n", 1)[1]
+                github_comment.comment("pr", 42, example, repo="owner/repo", gh_cmd="fake-gh")
+                assert posted.pop() == example
+
+    with_call_stub(recording_callback(posted), run)
+    assert not posted, f"Malformed decisions reached the comment API: {posted}"
+
+
+def test_decision_writer_posts_valid_decision_and_withdrawal() -> None:
+    bodies = [
+        'Director decision Q1234:\n\n> "Proceed after Q1235 is resolved."',
+        'Owner decision: Q1234, "Proceed."',
+        "Q1234 withdrawn by the Supervisor. Replaced by Q1235.",
+    ]
+    posted: list[str] = []
+
+    def run(_calls: list[dict[str, Any]]) -> None:
+        for body in bodies:
+            github_comment.comment("pr", 42, body, repo="owner/repo", gh_cmd="fake-gh")
+
+    with_call_stub(recording_callback(posted), run)
+    assert posted == bodies
+
+
 def test_personal_question_uses_chat_id_before_exact_text_approval() -> None:
     with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"CODE_HOME": directory}), \
             patch.object(question_counter, "configured_queue", return_value=None):

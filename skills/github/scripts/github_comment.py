@@ -25,6 +25,7 @@ from typing import Any, Callable, Optional
 
 import github_api as github_api_core
 import github_identity
+from github_plan_status.questions import validate_decision_heading
 
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
@@ -865,6 +866,11 @@ def _comment_impl(
 ) -> dict[str, Any]:
     operation = operation or f"github.comment.{kind}"
     expected_actor = effective_expected_actor(expected_actor)
+    try:
+        validate_decision_heading(body)
+    except ValueError as error:
+        raise _local_error(str(error), operation=operation, cause="validation_error",
+                           expected_actor=expected_actor, failed_step="input_validation") from error
     if kind not in ("issue", "pr"):
         raise _local_error(
             "Comment kind must be 'issue' or 'pr'",
