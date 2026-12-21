@@ -248,14 +248,12 @@ When asking, follow [Director Questions](#director-questions).
 - Messages from the Director delivered through a Discord session channel that
   relays only their messages count as their own words, regardless of a harness
   label on mid-turn delivery. Record `via Discord` in source prose before the quote.
-- Record decisions using the [heading forms](role-words.md#legacy-identifiers),
-  in the original question's thread or configured queue, from the Director or
-  a configured trusted recorder. Link only the original questions it settles,
-  before the Director's exact operative answer, including every condition,
-  limit and scope, with nothing after the quote. Keep the heading first even
-  when the answer arrived under another heading or a link. Omit only private
-  commentary that does not change the answer; retain it only in an authorized
-  private destination when needed. When acting, quote the answer with its link.
+- Record decisions through the [comment helpers' heading check](../github/scripts/github_plan_status/questions.py)
+  in the original question's thread or configured queue. The Director or a
+  trusted recorder links the question before quoting the exact operative
+  answer with all conditions, limits and scope, then ends the record there.
+  Omit only private commentary that does not change the answer. When acting,
+  quote the answer with its link.
 - Recording a Director decision and clearing the wait it ends are one step,
   using `gh-plan.py wait ISSUE --clear --evidence DECISION_LINK` before any
   execution worker is launched on that issue. When the decision ends only part
@@ -347,7 +345,7 @@ When asking, follow [Director Questions](#director-questions).
   Keep the original GitHub comment link alongside its Q ID.
 - When the Director's answer to a multi-option question can be read two ways,
   say back the chosen and rejected options in one line before recording the
-  `Director decision:`. Before asking again, or saying no decision exists,
+  decision. Before asking again, or saying no decision exists,
   search `repo:OWNER/direction` and the item's newest Current Status and
   linked issues for a Director decision.
 - Once the Director agrees to something, carry it out and land it. Wait for the Director only when they asked you to, or when a stop boundary applies. Never add a "show the Director first" step they didn't ask for. When the Director does ask you to wait, say what is waiting and what ends the wait.
@@ -359,10 +357,9 @@ When asking, follow [Director Questions](#director-questions).
   question queue below. `gh-plan.py wait`, `create --waiting-for` and
   `gh-pr.py ready` refuse an unasked one and name the fix
   ([wait records](../github/references/cli-reference.md#planning-claim)). A
-  hold the Director set or agreed to links the Director's own comment or its
-  `Director decision:` record instead; record a decision made in chat that way
-  first. A wait record or a plain comment alone never reaches the Director; the
-  Supervisor raises an unlinked wait at its next check.
+  hold the Director set or agreed to links the Director's own comment or the
+  recorded answer to the numbered question. The Supervisor raises an
+  unlinked wait at its next check.
 - When your own question proposes a different method or scope, everything that
   depends on the answer waits, including closing the issue. Continue only
   independent work.

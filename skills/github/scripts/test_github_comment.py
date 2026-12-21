@@ -27,6 +27,7 @@ os.environ["GH_WITH_ENV_TOKEN_EXPECTED_LOGIN"] = "fixture-automation"
 
 import github_api
 import github_comment
+from github_plan_status import questions as question_reader
 from skills.direction.scripts import question_id as question_counter
 from skills.people.scripts import resolve_person
 from github_fixture_support import api_failure, api_success, with_call_stub
@@ -1436,6 +1437,57 @@ def test_ordinary_comment_keeps_its_mentions() -> None:
 
     with_call_stub(recording_callback(posted), run)
     assert posted == [reply]
+
+
+def test_decision_writer_refuses_unmatched_headings_before_writing() -> None:
+    refused = (
+        'Director decision: "Proceed."',
+        'Owner decision Q1234 and Q1235: "Proceed."',
+        'Director decision Q1234 (also Q1235): "Proceed."',
+        'Director decision Q1234, Q1235: "Proceed."',
+        'Director decision: Q1234 and Q1235, "Proceed."',
+        'Director decision, December 20, 2026: Q1234, "Proceed."',
+        '## Agent Comments\r\n\r\n**Owner decision:** "Proceed."',
+        'Director decision Q1234:',
+    )
+    posted: list[str] = []
+
+    def run(_calls: list[dict[str, Any]]) -> None:
+        for body in refused:
+            try:
+                github_comment.comment("issue", 42, body, repo="owner/repo", gh_cmd="fake-gh")
+            except github_comment.CommentError as error:
+                assert error.failure.write_outcome == "not_started"
+                example = str(error).split("\n", 1)[1]
+                github_comment.comment("pr", 42, example, repo="owner/repo", gh_cmd="fake-gh")
+                assert posted.pop() == example
+
+    with_call_stub(recording_callback(posted), run)
+    assert not posted, f"Malformed decisions reached the comment API: {posted}"
+
+
+def test_decision_writer_posts_valid_decision_and_withdrawal() -> None:
+    bodies = [
+        'Director decision Q1234:\n\n> "Proceed after Q1235 is resolved."',
+        'Director decision Q1234: Proceed after Q1235 is resolved.',
+        'Owner decision: Q1234, "Proceed."',
+        "Q1234 withdrawn by the Supervisor. Replaced by Q1235.",
+    ]
+    posted: list[str] = []
+
+    def run(_calls: list[dict[str, Any]]) -> None:
+        for body in bodies:
+            github_comment.comment("pr", 42, body, repo="owner/repo", gh_cmd="fake-gh")
+
+    with_call_stub(recording_callback(posted), run)
+    assert posted == bodies
+    question = {"id": 1000, "url": "https://github.com/owner/repo/issues/42#issuecomment-1000",
+                "author": "fixture-automation", "body": "Director question: Q1234. Proceed?"}
+    for decision_body in posted[:-1]:
+        answer_url = "https://github.com/owner/repo/issues/42#issuecomment-1001"
+        answer = {"id": 1001, "url": answer_url, "author": "fixture-automation", "body": decision_body}
+        result = question_reader.questions([question, answer], "owner", {"fixture-automation"}, recorded_decisions_only=True)
+        assert result[0]["answers"] == [answer_url]
 
 
 def test_personal_question_uses_chat_id_before_exact_text_approval() -> None:

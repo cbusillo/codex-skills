@@ -81,6 +81,37 @@ def decision_parts(decision: re.Match[str], *, historical: bool = False) -> tupl
     return leading[0] if leading else None, re.sub(r"https://\S+", "", content).strip()
 
 
+def numbered_decision_id(heading_number: str | None, leading_number: str | None, content: str, text: str) -> str | None:
+    if not content.strip(".,:;= -"):
+        return None
+    if heading_number:
+        return heading_number
+    if leading_number and {match[0] for match in QUESTION.finditer(text)} == {leading_number}:
+        return leading_number
+    return None
+
+
+def validate_decision_heading(body: str) -> None:
+    text = decision_text(body)
+    if not re.match(r"^(?:Director|Owner) decisions?\b", text):
+        return
+    decision = recorded_decision(text)
+    if decision:
+        leading, content = decision_parts(decision)
+        numbered_heading = decision["number"] or decision["parenthetical_number"]
+        heading = decision[0] if numbered_heading else text.partition("\n")[0]
+        if (len(QUESTION.findall(heading)) == 1
+                and not (numbered_heading and decision[0].endswith(",") and leading)
+                and numbered_decision_id(numbered_heading, leading, content, text)):
+            return
+    raise ValueError(
+        "Link the Director's own comment for a standalone approval. "
+        "For a question drafted after a chat decision, record the existing answer against its new Q ID. "
+        "Post one decision comment per question using its Q ID and the Director's exact answer:\n"
+        'Director decision Q1234:\n\n> "The Director\'s exact answer."'
+    )
+
+
 def deferred(content: str) -> bool:
     paragraph = re.split(r"\r?\n(?:[ \t]*\r?\n|[ \t]*(?:Question:|<!--))", content, maxsplit=1)[0]
     return re.fullmatch(r"(?i)[\"'“”]*(?:later|not now|not yet|waiting|pending)[\"'“”\s.;!—-]*", paragraph) is not None
@@ -138,15 +169,13 @@ def questions(comments: list[dict[str, Any]], owner: str, decision_authors: Iter
             if recorded_decisions_only and not recorded:
                 continue
             leading_number, content = decision_parts(decision, historical=True) if decision else (None, "")
-            decision_number = heading_number or leading_number
             if recorded and deferred(content):
                 continue
             if not include_edit_requests and recorded and selected_edit(content) is not None:
                 continue
             numbered = (
                 recorded and number is not None and numbers[number] == 1
-                and decision_number == number and bool(content.strip(".,:;= -"))
-                and (heading_number is not None or {match[0] for match in QUESTION.finditer(text)} == {number})
+                and numbered_decision_id(heading_number, leading_number, content, text) == number
             )
             linked = question["url"] in text or re.search(
                 rf"(?<!\d){question['id']}(?!\d)", text
