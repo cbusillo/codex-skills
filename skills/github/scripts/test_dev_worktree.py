@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -204,11 +206,35 @@ class WorktreeTests(unittest.TestCase):
                     self.assertEqual(foreign.exists(), task_only)
                     self.assertEqual(self.git("rev-parse", "HEAD", repo=root / self.repo.name / task), self.initial)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX file lock")
+    def test_cleanup_outlives_the_start_that_began_it_and_runs_once_per_repository(self) -> None:
+        import fcntl
+
+        fixture = self.base / "cleanup-fixture"
+        fixture.mkdir()
+        finish, report = fixture / "finish", self.repo / ".git/worktree-cleanup.log"
+        (fixture / "landed_worktrees.py").write_text(
+            "import pathlib, sys, time\n"
+            f"until = time.monotonic() + 30\nwhile not pathlib.Path({str(finish)!r}).exists() and time.monotonic() < until:\n"
+            "    time.sleep(0.02)\nprint(sys.argv[1:], flush=True)\n")
+        said = io.StringIO()
+        with mock.patch.object(dev_worktree, "__file__", str(fixture / "dev_worktree.py")), contextlib.redirect_stderr(said):
+            dev_worktree.retire_finished(self.repo)
+            self.assertEqual(report.read_text(), "")
+            dev_worktree.retire_finished(self.repo)
+        self.assertIn("in the background", said.getvalue())
+        self.assertIn("still running", said.getvalue())
+        finish.touch()
+        with report.open() as finished:
+            fcntl.flock(finished, fcntl.LOCK_EX)
+            self.assertEqual(finished.read().count("--apply"), 1)
+
     def test_unavailable_sweep_does_not_prevent_creation(self) -> None:
-        for outcome in (subprocess.CompletedProcess([], 2, "", "unavailable"), FileNotFoundError("missing helper")):
+        for call, failure in (("run", subprocess.CalledProcessError(128, "git")), ("Popen", FileNotFoundError("missing helper"))):
             with mock.patch.object(dev_worktree, "configuration", return_value=(self.base, None)), \
                     mock.patch.object(dev_worktree, "refresh_primary"), \
-                    mock.patch.object(dev_worktree.subprocess, "run", side_effect=[outcome]), \
+                    mock.patch.object(dev_worktree.subprocess, call, side_effect=failure), \
+                    mock.patch.object(dev_worktree, "sweep_evidence"), \
                     mock.patch.object(dev_worktree, "create", return_value=self.base / "created") as create:
                 self.assertEqual(dev_worktree.main([str(self.repo), "new-task", self.initial]), 0)
             create.assert_called_once()
