@@ -22,6 +22,7 @@ from pathlib import Path
 from types import ModuleType
 
 DEFAULT_CONFIG_RELATIVE = Path(".config/codex-skills/worktrees.json")
+CLEANUP_SECONDS = 300
 
 
 def git_environment() -> dict[str, str]:
@@ -341,14 +342,21 @@ def refresh_primary(checkout: Path) -> None:
 
 def retire_finished(checkout: Path) -> None:
     try:
-        result = subprocess.run([sys.executable, str(Path(__file__).with_name("landed_worktrees.py")),
-                                 "--checkout", str(checkout), "--all", "--apply", "--budget-seconds", "30"],
-                                capture_output=True, text=True, env=git_environment())
-    except OSError as exc:
+        import fcntl
+
+        report = Path(git(checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "worktree-cleanup.log"
+        with report.open("a") as output:
+            fcntl.flock(output, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            output.truncate(0)
+            subprocess.Popen([sys.executable, str(Path(__file__).with_name("landed_worktrees.py")),
+                              "--checkout", str(checkout), "--all", "--apply", "--budget-seconds", str(CLEANUP_SECONDS)],
+                             stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True, env=git_environment())
+    except BlockingIOError:
+        print("dev-worktree: an earlier cleanup of finished worktrees is still running", file=sys.stderr)
+    except (ImportError, OSError, subprocess.CalledProcessError) as exc:
         print(f"dev-worktree: retirement unavailable; existing trees kept: {exc}", file=sys.stderr)
-        return
-    print(result.stdout.strip() or result.stderr.strip() or "dev-worktree: retirement evidence unavailable; trees kept",
-          file=sys.stderr)
+    else:
+        print(f"dev-worktree: cleaning up finished worktrees in the background; result: {report}", file=sys.stderr)
 
 
 def retire_task(target: Path, *, dry_run: bool, offline_only: bool = False) -> int:

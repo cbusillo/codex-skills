@@ -26,15 +26,14 @@ Here `<catalog>` is the checkout containing the loaded skills, not a literal
 directory name. The command creates `work/task-slug` at the explicit starting
 commit and prints the new path. Before creation it refreshes the primary
 default-branch checkout using the [checkout refresh rules](post-merge-checkouts.md),
-then, unless `--task-only` was selected, runs the guarded
-`landed_worktrees.py --all --apply` for that repository, reporting retired and
-kept trees with reasons on stderr. Unavailable cleanup evidence keeps trees and
-creation continues; it never weakens a retirement guard. A per-start
-read budget stops new checks, while any guarded retirement already in progress
-finishes without a timeout interrupting its lock restoration. Give creation
-a command timeout of at least three minutes where the harness sets one.
-Budgeted checks vary their order so held trees do not always consume the first
-checks. It accepts a main checkout or a linked worktree;
+then, unless `--task-only` was selected, starts the guarded
+`landed_worktrees.py --all --apply` for that repository in the background and
+goes on without waiting. One cleanup runs per repository at a time, writes its
+retired and kept trees with reasons to `worktree-cleanup.log` in the shared Git
+directory, and ends by itself: it starts no check after five minutes and finishes
+any guarded retirement in progress. Unavailable cleanup evidence keeps trees; it
+never weakens a retirement guard. Checks vary their order so held trees do not
+always come first. It accepts a main checkout or a linked worktree;
 both use the main repository's directory name. The default destination is
 `~/Developer/worktrees/<repo>/task-slug`. Existing destinations (including empty
 directories and dangling symlinks), branches and registered worktrees are never
@@ -86,7 +85,7 @@ and disjoint from retained/worktree roots.
 Optional `evidenceMount` requires a mounted ancestor of the evidence root.
 Verify external storage identity/mounts through the host storage guard before writing either root; never create a fallback mount directory.
 
-After retirement, ordinary creation expires evidence older than 30 quiet days, stopping
+Ordinary creation expires evidence older than 30 quiet days, stopping
 new units after five seconds; a started unit may take longer and finishes. Failures keep evidence
 and report without blocking creation. Missing roots are empty sweeps; idle
 computers keep expired evidence until new work starts.
@@ -208,8 +207,7 @@ registration and filesystem checks before deletion. A configured host helper
 must support read-only `verify-root`, returning the exact configured root only
 after its existing mount/identity checks pass; otherwise stray entries are kept.
 No new job runs this sweep. Follow the [task output rule](../../supervisor/references/brief-rules.md#rules-every-brief-carries).
-Retirement gets the first part of the creation
-budget; the final five seconds are reserved for stray cleanup.
+The final five seconds of its time are reserved for stray cleanup.
 A closed PR uses the existing PR-head, claim and publication checks;
 commit-associated PRs cover detached review and separate refresh branches; a branch
 without a PR uses the default-history, fresh-start and account-wide claim
