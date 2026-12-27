@@ -33,9 +33,9 @@ def setUpModule() -> None:
 
 class GlobalInstructionsTests(unittest.TestCase):
     def startup_groups(self, rendered: str) -> list:
-        """Rendered SessionStart groups, without the one repository DIRECTION entry that joins them."""
+        """Rendered SessionStart groups, without the one repository DIRECTION entry."""
         groups = json.loads(rendered)["hooks"]["SessionStart"]
-        startup = [group for group in groups if not any("--repository-direction" in handler["command"] for handler in group["hooks"])]
+        startup = [group for group in groups if "--repository-direction" not in json.dumps(group)]
         self.assertEqual(len(groups) - len(startup), 1)
         return startup
 
@@ -464,17 +464,18 @@ hash = "existing-hash"
             source = json.loads((sync.ROOT / "hooks" / "hooks.json").read_text())["hooks"]
             legacy = {}
             for event, label in (("PreToolUse", sync.HOOK_LABEL), ("SessionStart", "codex-skills session start")):
-                groups = [group for group in source[event] if group.get("matcher") != "compact"]
+                # An install from before the repository DIRECTION entry existed.
+                groups = [group for group in source[event] if group.get("matcher") != "compact" and "--repository-direction" not in json.dumps(group)]
                 for group in groups:
                     for handler in group["hooks"]:
                         handler["command"] = shlex.join(["env", f"CLAUDE_PLUGIN_ROOT={sync.ROOT}", "sh", "-c", handler["command"]])
                         handler["statusMessage"] = label
-                legacy[event] = groups
+                legacy[event] = [*groups, {"hooks": [{"type": "command", "command": "user-start"}]}]
             path.write_text(json.dumps({"hooks": legacy}))
             first = sync.render_codex_hook(path, include_session_start=True)
             rendered = json.loads(first)["hooks"]
             self.assertEqual(rendered["PreToolUse"], legacy["PreToolUse"])
-            self.assertEqual(rendered["SessionStart"], legacy["SessionStart"])
+            self.assertEqual(rendered["SessionStart"][:-1], legacy["SessionStart"])
             other = {"hooks": [{"type": "command", "command": "user-hook"}]}
             for event in ("Stop", "Interrupt"):
                 rendered[event] = [other]

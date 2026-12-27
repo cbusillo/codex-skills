@@ -467,7 +467,7 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
     def repository(self, *replies: object, env: dict[str, str] | None = None) -> tuple[str, list[str]]:
         """What the repository hook prints, and the GitHub paths it read, for these replies in order."""
         output = io.StringIO()
-        with (mock.patch.dict(os.environ, env or {}),
+        with (mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "", **(env or {})}),
               mock.patch.object(hook, "run_reader", side_effect=replies) as reader,
               mock.patch.object(hook, "marker_path", return_value=self.marker),
               mock.patch("pathlib.Path.cwd", return_value=self.repo), contextlib.redirect_stdout(output)):
@@ -489,7 +489,7 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
     def test_a_direction_that_did_not_load_says_where_to_open_it(self) -> None:
         source = "https://github.com/owner/product/blob/HEAD/DIRECTION.md"
         missing = subprocess.CompletedProcess([], 1, "", "Not Found")
-        long = subprocess.CompletedProcess([], 0, "Long fixture. " * hook.DIRECTION_MAX_CHARS, "")
+        long = subprocess.CompletedProcess([], 0, "Long fixture. " * hook.DIRECTION_MAX_BYTES, "")
         for name, replies in {
             "no access": (missing, missing),
             "listed but unreadable": (missing, subprocess.CompletedProcess([], 0, "README.md\nDIRECTION.md\n", "")),

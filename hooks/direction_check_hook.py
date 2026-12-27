@@ -32,7 +32,7 @@ OVERALL_READ_TIMEOUT = 6
 RUNTIME_CATCHUP_TIMEOUT = 5
 QUOTA_READ_TIMEOUT = 5
 # Both hosts replace longer hook output with a preview: Claude Code over 10,000 characters, Codex over about 2,500 tokens.
-DIRECTION_MAX_CHARS = 9_000
+DIRECTION_MAX_BYTES = 9_000
 # Test seam: fixtures under a loaded parallel gate need more than the session budget.
 RUNTIME_CATCHUP_TIMEOUT_ENV = "DIRECTION_RUNTIME_CATCHUP_TIMEOUT"
 # The shared records: issues in OWNER/direction that direction_mark.py keeps current.
@@ -299,7 +299,7 @@ def repository_direction(folder: Path, marker: dict[str, object]) -> str:
     """The merged DIRECTION.md of the repository a session started in, or one line saying why it is not here."""
     repo = origin_repo(folder)
     if repo is None:
-        return f"No repository DIRECTION.md is loaded: {folder} has no GitHub origin. If it has a DIRECTION.md, open it before working."
+        return f"No repository DIRECTION.md is loaded: no GitHub origin was found for {folder}. If it has a DIRECTION.md, open it before working."
     if repo.casefold() == f"{marker_account(marker)}/{OVERALL_REPO}".casefold():
         return f"This session started in {repo}. Its DIRECTION.md is the overall DIRECTION in your global instructions."
     source = f"https://github.com/{repo}/blob/HEAD/DIRECTION.md"
@@ -309,9 +309,10 @@ def repository_direction(folder: Path, marker: dict[str, object]) -> str:
         if result.returncode == 0 and result.stdout.strip():
             text = (f"# DIRECTION of the repository this session started in: {repo}\n\n"
                     f"Source: {source} (merged default branch).\n\n{result.stdout.strip()}")
-            if len(text) <= DIRECTION_MAX_CHARS:
+            size = len(text.encode())
+            if size <= DIRECTION_MAX_BYTES:
                 return text
-            problem = f"is too long to load whole ({len(text):,} characters, limit {DIRECTION_MAX_CHARS:,})"
+            problem = f"is too long to load whole ({size:,} bytes, limit {DIRECTION_MAX_BYTES:,})"
         else:
             # A 404 also means no access, so only a readable listing proves the file is absent.
             listing = run_reader("api", f"repos/{repo}/contents", "--method", "GET", "--jq", ".[].name")

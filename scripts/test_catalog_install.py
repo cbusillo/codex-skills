@@ -1042,11 +1042,10 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn("Private replacement.", (self.codex / "AGENTS.md").read_text())
 
     def startup_groups(self) -> list:
-        """Installed SessionStart groups, without the one repository DIRECTION entry that joins them."""
+        """Installed SessionStart groups, without the repository DIRECTION entry that must follow them."""
         groups = json.loads((self.codex / "hooks.json").read_text())["hooks"]["SessionStart"]
-        startup = [group for group in groups if "--repository-direction" not in group["hooks"][0]["command"]]
-        self.assertEqual(len(groups) - len(startup), 1)
-        return startup
+        self.assertEqual(["--repository-direction" in json.dumps(group) for group in groups], [False] * (len(groups) - 1) + [True])
+        return groups[:-1]
 
     def test_json_session_hook_is_preserved_without_duplicate(self):
         existing = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f"uv run {self.catalog / 'hooks' / 'direction_check_hook.py'}"}]}]}}
