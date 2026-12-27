@@ -139,10 +139,12 @@ def render_codex_hook_content(config: dict, destination: Path, catalog: Path = R
         existing = hooks.get(event, [])
         if not isinstance(existing, list):
             raise ValueError(f"Invalid {event} configuration: {destination}")
-        declarations = copy.deepcopy(source[event]) if event != "SessionStart" or include_session_start else []
+        declarations = copy.deepcopy(source[event])
         label = {"PreToolUse": HOOK_LABEL, "SessionStart": "codex-skills session start"}[event]
         if event == "SessionStart":
-            declarations = [group for group in declarations if group.get("matcher") != "compact"]
+            # An existing startup hook keeps its place; only the repository DIRECTION joins it.
+            declarations = [group for group in declarations if group.get("matcher") != "compact"
+                            and (include_session_start or "--repository-direction" in group["hooks"][0]["command"])]
         for group in declarations:
             for handler in group["hooks"]:
                 handler["command"] = shlex.join(["env", f"CLAUDE_PLUGIN_ROOT={catalog}", "sh", "-c", handler["command"]])

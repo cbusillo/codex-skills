@@ -464,6 +464,52 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
         self.assertEqual(self.run_hook(), "")
 
 
+    def repository(self, *replies: object, env: dict[str, str] | None = None) -> tuple[str, list[str]]:
+        """What the repository hook prints, and the GitHub paths it read, for these replies in order."""
+        output = io.StringIO()
+        with (mock.patch.dict(os.environ, env or {}),
+              mock.patch.object(hook, "run_reader", side_effect=replies) as reader,
+              mock.patch.object(hook, "marker_path", return_value=self.marker),
+              mock.patch("pathlib.Path.cwd", return_value=self.repo), contextlib.redirect_stdout(output)):
+            self.assertEqual(hook.main(repository=True), 0)
+        return output.getvalue(), [call.args[1] for call in reader.call_args_list]
+
+    def test_the_starting_repository_direction_is_printed_whole_from_github(self) -> None:
+        merged = "# Direction\n\nMerged fixture purpose.\n\nLast fixture line.\n"
+        (self.repo / "DIRECTION.md").write_text("Old checkout fixture.\n")
+        elsewhere = self.sibling_checkout().parent
+        for env in ({}, {"CLAUDE_PROJECT_DIR": str(self.repo)}):
+            with self.subTest(env=env), mock.patch.object(self, "repo", elsewhere if env else self.repo):
+                text, reads = self.repository(subprocess.CompletedProcess([], 0, merged, ""), env=env)
+                self.assertIn(merged.strip(), text)
+                self.assertIn("owner/product", text)
+                self.assertNotIn("Old checkout fixture", text)
+                self.assertEqual(reads, ["repos/owner/product/contents/DIRECTION.md"])
+
+    def test_a_direction_that_did_not_load_says_where_to_open_it(self) -> None:
+        source = "https://github.com/owner/product/blob/HEAD/DIRECTION.md"
+        missing = subprocess.CompletedProcess([], 1, "", "Not Found")
+        long = subprocess.CompletedProcess([], 0, "Long fixture. " * hook.DIRECTION_MAX_CHARS, "")
+        for name, replies in {
+            "no access": (missing, missing),
+            "listed but unreadable": (missing, subprocess.CompletedProcess([], 0, "README.md\nDIRECTION.md\n", "")),
+            "timeout": (subprocess.TimeoutExpired("reader", 6),),
+            "too long": (long,),
+        }.items():
+            with self.subTest(name):
+                text, _ = self.repository(*replies)
+                self.assertIn(source, text)
+                self.assertNotIn("Long fixture", text)
+        text, _ = self.repository(missing, subprocess.CompletedProcess([], 0, "README.md\n", ""))
+        self.assertIn("owner/product", text)
+        self.assertNotIn(source, text)
+
+    def test_the_overall_direction_is_not_printed_twice(self) -> None:
+        self.repo = self.sibling_checkout()
+        text, reads = self.repository()
+        self.assertEqual((len(text.splitlines()), reads), (1, []))
+
+
 class SharedRecordTests(IsolatedDirectionHookTests):
     """The hook reads the shared records only when a local stamp is stale, and never by folder."""
 

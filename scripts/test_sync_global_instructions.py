@@ -32,6 +32,13 @@ def setUpModule() -> None:
 
 
 class GlobalInstructionsTests(unittest.TestCase):
+    def startup_groups(self, rendered: str) -> list:
+        """Rendered SessionStart groups, without the one repository DIRECTION entry that joins them."""
+        groups = json.loads(rendered)["hooks"]["SessionStart"]
+        startup = [group for group in groups if not any("--repository-direction" in handler["command"] for handler in group["hooks"])]
+        self.assertEqual(len(groups) - len(startup), 1)
+        return startup
+
     def test_direction_bundle_carries_only_the_overall_source_never_a_repository_direction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -103,7 +110,7 @@ class GlobalInstructionsTests(unittest.TestCase):
             before = path.read_bytes()
             outputs = sync.prepare_codex_hooks(codex, upgrade_session_start=True)
             self.assertEqual(path.read_bytes(), before)
-            rendered = json.loads(outputs[path])["hooks"]["SessionStart"]
+            rendered = self.startup_groups(outputs[path])
             self.assertEqual(len(rendered), 1)
             self.assertEqual(rendered[0]["matcher"], "startup")
             self.assertEqual(rendered[0]["hooks"][1], unrelated)
@@ -281,7 +288,7 @@ class GlobalInstructionsTests(unittest.TestCase):
             original = f'[[hooks.SessionStart]]\nmatcher="startup"\n[[hooks.SessionStart.hooks]]\ncommand="uv run {sync.ROOT / "hooks" / "direction_check_hook.py"}"\n'
             (codex / "config.toml").write_text(original)
             outputs = sync.prepare_codex_hooks(codex)
-            sessions = json.loads(outputs[path])["hooks"]["SessionStart"]
+            sessions = self.startup_groups(outputs[path])
             self.assertEqual(sessions, tomllib.loads(original)["hooks"]["SessionStart"])
             sync.write_codex_hooks(outputs, codex)
             self.assertEqual(sync.prepare_codex_hooks(codex)[path], outputs[path])
@@ -351,7 +358,7 @@ hash = "existing-hash"
             self.assertEqual(config.read_text(), original)
             self.assertEqual(hook_path.read_bytes(), old_json)
             hooks = json.loads(plan[hook_path])["hooks"]
-            self.assertEqual(hooks["SessionStart"], expected["hooks"]["SessionStart"])
+            self.assertEqual(self.startup_groups(plan[hook_path]), expected["hooks"]["SessionStart"])
             self.assertEqual(hooks["Stop"], json.loads(old_json)["hooks"].get("Stop", []) + expected["hooks"]["Stop"])
             self.assertEqual(len(hooks["PreToolUse"]), 1)
             receipt = sync.write_codex_hooks(plan, codex)

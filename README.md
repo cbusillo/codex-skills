@@ -439,7 +439,8 @@ restore its `features.hooks` setting before expecting enforcement.
 Stop/Interrupt alert registrations. It also moves existing inline
 event declarations from `config.toml` into JSON, preserving their commands,
 matchers, timeouts, unrelated settings, and Codex-managed `[hooks.state]`.
-An existing catalog direction hook is retained rather than registered twice.
+An existing catalog startup hook is retained rather than registered twice; the
+repository DIRECTION entry is added after it and needs its own `/hooks` review.
 Both the installer and sync helper use this same migration path. Unsupported
 or conflicting definitions stop with an actionable error before writing.
 
@@ -705,13 +706,13 @@ The existing global-instruction renderer includes the full merged overall
 DIRECTION in each selected Claude config home's `CLAUDE.md` and Codex home's
 `AGENTS.md`. It uses the account in the local direction marker and reads that
 account's `direction` repository from GitHub's merged default branch. Repository
-DIRECTION files are not included; sessions read them before working in a
-repository. An unreadable source preserves the installed instructions and stops the refresh. The installer and catalog
+DIRECTION files are not included; the session-start hook below prints the one for
+the repository a session started in. An unreadable source preserves the installed instructions and stops the refresh. The installer and catalog
 updater use the same renderer. Native account files linked to those generated
 targets receive the same refresh, preserving their links. Independent account
 homes need their own configured refresh; verify the selected destinations and
 aliases during rollout. No shell line, launcher flag or compact hook delivers
-DIRECTION. Private instructions stay in their existing source. Without a marker
+the overall DIRECTION. Private instructions stay in their existing source. Without a marker
 that names an account, direction is unconfigured and the renderer adds no bundle.
 
 Global files retain this context through native compaction on the exercised
@@ -748,7 +749,11 @@ Existing skills-protocol, executing-loop and unrelated startup diagnostics stay
 in their existing hooks. The executing loop's command block and reference print
 in repositories with their own root `DIRECTION.md`; Claude also receives the
 shared [skills protocol](skills/references/using-skills.md).
-The hook never
+A separate entry for the same script, `--repository-direction`, runs at every
+start, resume, clear and compaction on both hosts. It prints the merged
+`DIRECTION.md` of the repository the session started in, or says why it is not
+loaded. It is its own entry because each host limits the size of one hook's output.
+The startup hook never
 reads stdin, always exits 0, runs only on `startup`, `resume`, and `clear`
 (not after a compaction), and uses the registered hook timeout with Python downloads
 disabled. The marker is `~/.code/direction-last-check.json` on every host
