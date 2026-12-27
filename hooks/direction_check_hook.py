@@ -31,6 +31,7 @@ OVERALL_REPO = "direction"
 OVERALL_READ_TIMEOUT = 6
 RUNTIME_CATCHUP_TIMEOUT = 5
 QUOTA_READ_TIMEOUT = 5
+HOOK_OUTPUT_DELIVERED_WHOLE_BYTES = 9_000
 # Test seam: fixtures under a loaded parallel gate need more than the session budget.
 RUNTIME_CATCHUP_TIMEOUT_ENV = "DIRECTION_RUNTIME_CATCHUP_TIMEOUT"
 # The shared records: issues in OWNER/direction that direction_mark.py keeps current.
@@ -293,6 +294,39 @@ def run_reader(*args: str, timeout: float | None = None) -> subprocess.Completed
     return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
 
 
+def session_start_folder() -> Path:
+    return Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+
+
+def readable_listing_lacks_direction(repo: str) -> bool:
+    listing = run_reader("api", f"repos/{repo}/contents", "--method", "GET", "--jq", ".[].name")
+    return listing.returncode == 0 and "DIRECTION.md" not in listing.stdout.splitlines()
+
+
+def repository_direction(folder: Path, marker: dict[str, object]) -> str:
+    repo = origin_repo(folder)
+    if repo is None:
+        return f"No repository DIRECTION.md is loaded: no GitHub origin was found for {folder}. If it has a DIRECTION.md, open it before working."
+    if repo.casefold() == f"{marker_account(marker)}/{OVERALL_REPO}".casefold():
+        return f"This session started in {repo}. Its DIRECTION.md is the overall DIRECTION in your global instructions."
+    source = f"https://github.com/{repo}/blob/HEAD/DIRECTION.md"
+    problem = "could not be read from GitHub"
+    try:
+        result = run_reader("api", f"repos/{repo}/contents/DIRECTION.md", "--method", "GET", "-H", "Accept: application/vnd.github.raw")
+        if result.returncode == 0 and result.stdout.strip():
+            text = (f"# DIRECTION of the repository this session started in: {repo}\n\n"
+                    f"Source: {source} (merged default branch).\n\n{result.stdout.strip()}")
+            size = len(text.encode())
+            if size <= HOOK_OUTPUT_DELIVERED_WHOLE_BYTES:
+                return text
+            problem = f"is too long to load whole ({size:,} bytes, limit {HOOK_OUTPUT_DELIVERED_WHOLE_BYTES:,})"
+        elif readable_listing_lacks_direction(repo):
+            return f"{repo} has no DIRECTION.md on its default branch."
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return f"The DIRECTION.md of {repo} is NOT loaded: it {problem}. Open {source} before planning or building, and tell the owner."
+
+
 def local_overall_checkout(owner: str, root: Path) -> Path | None:
     """A `direction` checkout of OWNER/direction beside this repository's main checkout."""
     common = git_line(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -490,8 +524,11 @@ def quota_reminder() -> str:
 
 
 def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime_catchup: bool = False,
-         turn: bool = False) -> int:
+         turn: bool = False, repository: bool = False) -> int:
     if turn:
+        return 0
+    if repository:
+        print(repository_direction(session_start_folder(), read_marker(marker_path())))
         return 0
     try:
         if os.environ.get("CLAUDECODE") == "1":
@@ -557,9 +594,10 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Print overdue direction reminders and existing startup diagnostics.")
     parser.add_argument("--skills-only", action="store_true")
+    parser.add_argument("--repository-direction", action="store_true", help="Print only the merged DIRECTION.md of the starting repository")
     parser.add_argument("--turn", action="store_true", help="accepted for older sessions; prints nothing")
     parser.add_argument("--runtime-catchup", action="store_true", help="Enable catch-up with the updated native hook timeout")
     parser.add_argument("--catalog-root", type=Path, help="Catalog checkout for status diagnostics")
     args = parser.parse_args()
     sys.exit(main(skills_only=args.skills_only, catalog_root=args.catalog_root, runtime_catchup=args.runtime_catchup,
-                  turn=args.turn))
+                  turn=args.turn, repository=args.repository_direction))
