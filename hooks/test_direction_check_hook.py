@@ -464,8 +464,7 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
         self.assertEqual(self.run_hook(), "")
 
 
-    def repository(self, *replies: object, env: dict[str, str] | None = None) -> tuple[str, list[str]]:
-        """What the repository hook prints, and the GitHub paths it read, for these replies in order."""
+    def repository_output_and_reads(self, *replies: object, env: dict[str, str] | None = None) -> tuple[str, list[str]]:
         output = io.StringIO()
         with (mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "", **(env or {})}),
               mock.patch.object(hook, "run_reader", side_effect=replies) as reader,
@@ -480,7 +479,7 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
         elsewhere = self.sibling_checkout().parent
         for env in ({}, {"CLAUDE_PROJECT_DIR": str(self.repo)}):
             with self.subTest(env=env), mock.patch.object(self, "repo", elsewhere if env else self.repo):
-                text, reads = self.repository(subprocess.CompletedProcess([], 0, merged, ""), env=env)
+                text, reads = self.repository_output_and_reads(subprocess.CompletedProcess([], 0, merged, ""), env=env)
                 self.assertIn(merged.strip(), text)
                 self.assertIn("owner/product", text)
                 self.assertNotIn("Old checkout fixture", text)
@@ -489,7 +488,7 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
     def test_a_direction_that_did_not_load_says_where_to_open_it(self) -> None:
         source = "https://github.com/owner/product/blob/HEAD/DIRECTION.md"
         missing = subprocess.CompletedProcess([], 1, "", "Not Found")
-        long = subprocess.CompletedProcess([], 0, "Long fixture. " * hook.DIRECTION_MAX_BYTES, "")
+        long = subprocess.CompletedProcess([], 0, "Long fixture. " * hook.HOOK_OUTPUT_DELIVERED_WHOLE_BYTES, "")
         for name, replies in {
             "no access": (missing, missing),
             "listed but unreadable": (missing, subprocess.CompletedProcess([], 0, "README.md\nDIRECTION.md\n", "")),
@@ -497,16 +496,16 @@ class OverallDirectionTests(IsolatedDirectionHookTests):
             "too long": (long,),
         }.items():
             with self.subTest(name):
-                text, _ = self.repository(*replies)
+                text, _ = self.repository_output_and_reads(*replies)
                 self.assertIn(source, text)
                 self.assertNotIn("Long fixture", text)
-        text, _ = self.repository(missing, subprocess.CompletedProcess([], 0, "README.md\n", ""))
+        text, _ = self.repository_output_and_reads(missing, subprocess.CompletedProcess([], 0, "README.md\n", ""))
         self.assertIn("owner/product", text)
         self.assertNotIn(source, text)
 
     def test_the_overall_direction_is_not_printed_twice(self) -> None:
         self.repo = self.sibling_checkout()
-        text, reads = self.repository()
+        text, reads = self.repository_output_and_reads()
         self.assertEqual((len(text.splitlines()), reads), (1, []))
 
 

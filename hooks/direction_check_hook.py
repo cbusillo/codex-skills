@@ -31,8 +31,7 @@ OVERALL_REPO = "direction"
 OVERALL_READ_TIMEOUT = 6
 RUNTIME_CATCHUP_TIMEOUT = 5
 QUOTA_READ_TIMEOUT = 5
-# Both hosts replace longer hook output with a preview: Claude Code over 10,000 characters, Codex over about 2,500 tokens.
-DIRECTION_MAX_BYTES = 9_000
+HOOK_OUTPUT_DELIVERED_WHOLE_BYTES = 9_000
 # Test seam: fixtures under a loaded parallel gate need more than the session budget.
 RUNTIME_CATCHUP_TIMEOUT_ENV = "DIRECTION_RUNTIME_CATCHUP_TIMEOUT"
 # The shared records: issues in OWNER/direction that direction_mark.py keeps current.
@@ -295,8 +294,16 @@ def run_reader(*args: str, timeout: float | None = None) -> subprocess.Completed
     return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
 
 
+def session_start_folder() -> Path:
+    return Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+
+
+def readable_listing_lacks_direction(repo: str) -> bool:
+    listing = run_reader("api", f"repos/{repo}/contents", "--method", "GET", "--jq", ".[].name")
+    return listing.returncode == 0 and "DIRECTION.md" not in listing.stdout.splitlines()
+
+
 def repository_direction(folder: Path, marker: dict[str, object]) -> str:
-    """The merged DIRECTION.md of the repository a session started in, or one line saying why it is not here."""
     repo = origin_repo(folder)
     if repo is None:
         return f"No repository DIRECTION.md is loaded: no GitHub origin was found for {folder}. If it has a DIRECTION.md, open it before working."
@@ -310,14 +317,11 @@ def repository_direction(folder: Path, marker: dict[str, object]) -> str:
             text = (f"# DIRECTION of the repository this session started in: {repo}\n\n"
                     f"Source: {source} (merged default branch).\n\n{result.stdout.strip()}")
             size = len(text.encode())
-            if size <= DIRECTION_MAX_BYTES:
+            if size <= HOOK_OUTPUT_DELIVERED_WHOLE_BYTES:
                 return text
-            problem = f"is too long to load whole ({size:,} bytes, limit {DIRECTION_MAX_BYTES:,})"
-        else:
-            # A 404 also means no access, so only a readable listing proves the file is absent.
-            listing = run_reader("api", f"repos/{repo}/contents", "--method", "GET", "--jq", ".[].name")
-            if listing.returncode == 0 and "DIRECTION.md" not in listing.stdout.splitlines():
-                return f"{repo} has no DIRECTION.md on its default branch."
+            problem = f"is too long to load whole ({size:,} bytes, limit {HOOK_OUTPUT_DELIVERED_WHOLE_BYTES:,})"
+        elif readable_listing_lacks_direction(repo):
+            return f"{repo} has no DIRECTION.md on its default branch."
     except (OSError, subprocess.SubprocessError):
         pass
     return f"The DIRECTION.md of {repo} is NOT loaded: it {problem}. Open {source} before planning or building, and tell the owner."
@@ -524,8 +528,7 @@ def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime
     if turn:
         return 0
     if repository:
-        # Claude Code runs hooks in the current folder; its project folder stays where the session started.
-        print(repository_direction(Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()), read_marker(marker_path())))
+        print(repository_direction(session_start_folder(), read_marker(marker_path())))
         return 0
     try:
         if os.environ.get("CLAUDECODE") == "1":

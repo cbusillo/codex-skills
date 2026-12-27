@@ -32,8 +32,7 @@ def setUpModule() -> None:
 
 
 class GlobalInstructionsTests(unittest.TestCase):
-    def startup_groups(self, rendered: str) -> list:
-        """Rendered SessionStart groups, without the one repository DIRECTION entry."""
+    def groups_beside_one_repository_direction(self, rendered: str) -> list:
         groups = json.loads(rendered)["hooks"]["SessionStart"]
         startup = [group for group in groups if "--repository-direction" not in json.dumps(group)]
         self.assertEqual(len(groups) - len(startup), 1)
@@ -110,7 +109,7 @@ class GlobalInstructionsTests(unittest.TestCase):
             before = path.read_bytes()
             outputs = sync.prepare_codex_hooks(codex, upgrade_session_start=True)
             self.assertEqual(path.read_bytes(), before)
-            rendered = self.startup_groups(outputs[path])
+            rendered = self.groups_beside_one_repository_direction(outputs[path])
             self.assertEqual(len(rendered), 1)
             self.assertEqual(rendered[0]["matcher"], "startup")
             self.assertEqual(rendered[0]["hooks"][1], unrelated)
@@ -288,7 +287,7 @@ class GlobalInstructionsTests(unittest.TestCase):
             original = f'[[hooks.SessionStart]]\nmatcher="startup"\n[[hooks.SessionStart.hooks]]\ncommand="uv run {sync.ROOT / "hooks" / "direction_check_hook.py"}"\n'
             (codex / "config.toml").write_text(original)
             outputs = sync.prepare_codex_hooks(codex)
-            sessions = self.startup_groups(outputs[path])
+            sessions = self.groups_beside_one_repository_direction(outputs[path])
             self.assertEqual(sessions, tomllib.loads(original)["hooks"]["SessionStart"])
             sync.write_codex_hooks(outputs, codex)
             self.assertEqual(sync.prepare_codex_hooks(codex)[path], outputs[path])
@@ -358,7 +357,7 @@ hash = "existing-hash"
             self.assertEqual(config.read_text(), original)
             self.assertEqual(hook_path.read_bytes(), old_json)
             hooks = json.loads(plan[hook_path])["hooks"]
-            self.assertEqual(self.startup_groups(plan[hook_path]), expected["hooks"]["SessionStart"])
+            self.assertEqual(self.groups_beside_one_repository_direction(plan[hook_path]), expected["hooks"]["SessionStart"])
             self.assertEqual(hooks["Stop"], json.loads(old_json)["hooks"].get("Stop", []) + expected["hooks"]["Stop"])
             self.assertEqual(len(hooks["PreToolUse"]), 1)
             receipt = sync.write_codex_hooks(plan, codex)
@@ -464,13 +463,12 @@ hash = "existing-hash"
             source = json.loads((sync.ROOT / "hooks" / "hooks.json").read_text())["hooks"]
             legacy = {}
             for event, label in (("PreToolUse", sync.HOOK_LABEL), ("SessionStart", "codex-skills session start")):
-                # An install from before the repository DIRECTION entry existed.
-                groups = [group for group in source[event] if group.get("matcher") != "compact" and "--repository-direction" not in json.dumps(group)]
-                for group in groups:
+                older_install = [group for group in source[event] if group.get("matcher") != "compact" and "--repository-direction" not in json.dumps(group)]
+                for group in older_install:
                     for handler in group["hooks"]:
                         handler["command"] = shlex.join(["env", f"CLAUDE_PLUGIN_ROOT={sync.ROOT}", "sh", "-c", handler["command"]])
                         handler["statusMessage"] = label
-                legacy[event] = [*groups, {"hooks": [{"type": "command", "command": "user-start"}]}]
+                legacy[event] = [*older_install, {"hooks": [{"type": "command", "command": "user-start"}]}]
             path.write_text(json.dumps({"hooks": legacy}))
             first = sync.render_codex_hook(path, include_session_start=True)
             rendered = json.loads(first)["hooks"]

@@ -136,7 +136,6 @@ def render_codex_hook_content(config: dict, destination: Path, catalog: Path = R
                 retained.append({**group, "hooks": handlers})
         if event in hooks:
             hooks[event] = retained
-    # Each label is one entry with its own position, so adding one never moves another hook's trust.
     for event, label in (() if retire_alerts_only else (("PreToolUse", HOOK_LABEL), ("SessionStart", "codex-skills session start"),
                                                         ("SessionStart", REPOSITORY_LABEL))):
         existing = hooks.get(event, [])
@@ -205,8 +204,9 @@ def existing_session_hook(groups: list, catalog: Path) -> bool:
                             candidates.extend(shlex.split(tokens[flag_index + 1]))
                             break
             candidates = [token.replace("${CLAUDE_PLUGIN_ROOT}", plugin_root).replace("$CLAUDE_PLUGIN_ROOT", plugin_root) for token in candidates]
-            if "--skills-only" in candidates or "--repository-direction" in candidates:
-                continue  # Neither provides startup reminders.
+            provides_startup_reminders = {"--skills-only", "--repository-direction"}.isdisjoint(candidates)
+            if not provides_startup_reminders:
+                continue
             paths = [Path(os.path.expandvars(token)).expanduser() for token in candidates]
             if not any(path.is_absolute() and path.resolve() == (catalog / "hooks" / "direction_check_hook.py").resolve() for path in paths):
                 raise ValueError("Existing session hook preserved: direction_check_hook.py does not unambiguously resolve to this catalog; inspect the entry and use an absolute catalog script path before rerunning. Install with --skip-codex-hooks, or synchronize instructions without --codex-hook, to keep working with existing hooks.")

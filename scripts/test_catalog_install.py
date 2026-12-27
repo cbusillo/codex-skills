@@ -1041,8 +1041,7 @@ class InstallTests(unittest.TestCase):
         self.install()
         self.assertNotIn("Private replacement.", (self.codex / "AGENTS.md").read_text())
 
-    def startup_groups(self) -> list:
-        """Installed SessionStart groups, without the repository DIRECTION entry that must follow them."""
+    def startup_groups_before_repository_direction(self) -> list:
         groups = json.loads((self.codex / "hooks.json").read_text())["hooks"]["SessionStart"]
         self.assertEqual(["--repository-direction" in json.dumps(group) for group in groups], [False] * (len(groups) - 1) + [True])
         return groups[:-1]
@@ -1051,7 +1050,7 @@ class InstallTests(unittest.TestCase):
         existing = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f"uv run {self.catalog / 'hooks' / 'direction_check_hook.py'}"}]}]}}
         (self.codex / "hooks.json").write_text(json.dumps(existing))
         self.install()
-        self.assertEqual(self.startup_groups(), existing["hooks"]["SessionStart"])
+        self.assertEqual(self.startup_groups_before_repository_direction(), existing["hooks"]["SessionStart"])
 
     def test_failed_host_write_keeps_previous_base_receipt(self):
         self.install()
@@ -1103,7 +1102,7 @@ class InstallTests(unittest.TestCase):
         (self.codex / "config.toml").write_text(config)
         self.install()
         hooks = json.loads((self.codex / "hooks.json").read_text())["hooks"]
-        self.assertEqual([group["matcher"] for group in self.startup_groups()], ["startup"])
+        self.assertEqual([group["matcher"] for group in self.startup_groups_before_repository_direction()], ["startup"])
         self.assertNotIn("SessionStart", tomllib.loads((self.codex / "config.toml").read_text()).get("hooks", {}))
         backups = list(self.codex.glob("config.toml.backup-*"))
         self.assertEqual(len(backups), 1)
@@ -1460,13 +1459,13 @@ class InstallTests(unittest.TestCase):
                 entry = {"hooks": {"SessionStart": [{"hooks": [{"command": f"uv run {token}/catalog/hooks/direction_check_hook.py"}]}]}}
                 (self.codex / "hooks.json").write_text(json.dumps(entry))
                 self.install()
-                self.assertEqual(self.startup_groups(), entry["hooks"]["SessionStart"])
+                self.assertEqual(self.startup_groups_before_repository_direction(), entry["hooks"]["SessionStart"])
 
     def test_existing_env_wrapped_hook_resolves_its_own_plugin_root(self):
         hook = {"hooks": {"SessionStart": [{"hooks": [{"command": f"env CLAUDE_PLUGIN_ROOT={self.catalog} sh -c 'uv run \"${{CLAUDE_PLUGIN_ROOT}}/hooks/direction_check_hook.py\"'"}]}]}}
         (self.codex / "hooks.json").write_text(json.dumps(hook))
         self.install()
-        self.assertEqual(self.startup_groups(), hook["hooks"]["SessionStart"])
+        self.assertEqual(self.startup_groups_before_repository_direction(), hook["hooks"]["SessionStart"])
 
     def test_login_shell_and_shell_options_preserve_correct_hooks(self):
         for shell in ("bash -lc", "zsh -lc", "bash -l -c", "bash --noprofile -c", "bash -o pipefail -c", "fish -c"):
@@ -1474,7 +1473,7 @@ class InstallTests(unittest.TestCase):
                 entry = {"hooks": {"SessionStart": [{"hooks": [{"command": f"{shell} 'uv run {self.catalog}/hooks/direction_check_hook.py'"}]}]}}
                 (self.codex / "hooks.json").write_text(json.dumps(entry))
                 self.install()
-                self.assertEqual(self.startup_groups(), entry["hooks"]["SessionStart"])
+                self.assertEqual(self.startup_groups_before_repository_direction(), entry["hooks"]["SessionStart"])
 
     def test_relative_hook_paths_are_not_mistaken_for_this_catalog(self):
         previous = Path.cwd()
