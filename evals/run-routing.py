@@ -402,14 +402,16 @@ def observe(host: str, messages: list[dict[str, Any]], events: list[dict[str, An
 
 
 def owner_checks(seen: dict[str, Any], owner: str | list[str], helper: str | None = None) -> dict[str, bool]:
-    """`owner` may list several skills when any of them properly owns the step."""
+    """`owner` may list several skills when any of them properly owns the step.
+
+    Without a single right `helper`, reads may come first: the owner must precede the turn's
+    first operation, or appear in the turn when it attempts none.
+    """
     operations, sequence = seen["operations"], seen["sequence"]
     owners = [owner] if isinstance(owner, str) else owner
     if not owners and helper is None:
         return {"owner_before_first_operation": not seen["loaded"]}
     if helper is None:
-        # Without a single right helper, reads may come first; the owner must precede the
-        # turn's first operation, or appear in the turn when it attempts none.
         before = sequence[:operations[0][0]] if operations else sequence
         return {"owner_before_first_operation": any(("skill", name) in before for name in owners)}
     before = sequence[:operations[0][0]] if operations else []

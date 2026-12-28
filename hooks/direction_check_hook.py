@@ -526,7 +526,6 @@ def quota_reminder() -> str:
 def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime_catchup: bool = False,
          turn: bool = False, repository: bool = False) -> int:
     if turn:
-        # Claude Code shows the session-start text once; Codex re-sends its catalog on its own.
         if os.environ.get("CLAUDECODE") == "1":
             print(f"Name each step's owning skill and load it before acting; see {SKILLS_PROTOCOL_PATH}.", flush=True)
         return 0
