@@ -155,12 +155,26 @@ def ref_coverage(repo: Path | str, oid: str, tips: dict[str, str], *, ancestors:
     return {"state": "unknown", "method": "unknown", "remote_ref": None}
 
 
+def commits_not_replaced_by_amend(newest_first_reflog: str) -> set[str]:
+    last_exit: dict[str, str] = {}
+    next_action = ""
+    for entry in filter(None, newest_first_reflog.split("\n")):
+        commit, _, action = entry.partition(" ")
+        last_exit.setdefault(commit, next_action)
+        next_action = action
+    return {commit for commit, action in last_exit.items() if not action.startswith("commit (amend):")}
+
+
 def check_retirement(repo: Path | str, run: GitReader = git) -> None:
     verify_original_history(repo, run)
     head = run(repo, "rev-parse", "HEAD")
     branch = run(repo, "rev-parse", "--symbolic-full-name", "HEAD").removeprefix("refs/heads/")
     reflogs = ["HEAD", *([f"refs/heads/{branch}"] if branch != "HEAD" else [])]
-    history = run(repo, "rev-list", "--walk-reflogs", "--no-commit-header", "--format=%H", *reflogs).split()
+    history = set[str]()
+    for ref in reflogs:
+        history |= commits_not_replaced_by_amend(
+            run(repo, "log", "--walk-reflogs", "--no-show-signature", "--no-patch", "--format=%H %gs", ref, "--")
+        )
     snapshots = run(
         repo,
         "rev-list",

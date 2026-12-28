@@ -235,7 +235,8 @@ Reflog-only commits may be superseded when their complete file snapshots remain
 reachable from HEAD, retained local branches/tags or published and fetched history. Unique
 reflog content keeps the tree until it is preserved on a branch or published;
 commit messages and timestamps alone do not make content unique. Content is
-compared by Git tree.
+compared by Git tree. A commit last left by `git commit --amend` in each reflog
+that holds it does not keep the tree; its replacement is still checked.
 Retirement also requires
 clean tracked/untracked/ignored state, live-use checks and the existing offline
 IDE retirement proof. Missing tools or unsupported local proof keep the tree;
