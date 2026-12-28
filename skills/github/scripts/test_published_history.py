@@ -58,6 +58,53 @@ class PublicationTests(Fixture):
         self.env.update(GIT_DIR=str(self.repo / ".git"), GIT_WORK_TREE=str(self.repo))
         self.assertNotEqual(self.read_publication(worktree).returncode, 0)
 
+    @staticmethod
+    def amend(worktree: Path, content: str) -> None:
+        (worktree / "change.txt").write_text(content)
+        git("commit", "-q", "--amend", "-a", "-m", "change", cwd=worktree)
+
+    def test_accepts_drafts_an_amend_replaced(self) -> None:
+        worktree = self.create()
+        self.amend(worktree, "second draft\n")
+        self.amend(worktree, "published\n")
+        self.assertNotEqual(self.read_publication(worktree).returncode, 0)
+        git("push", "-q", "origin", "HEAD:refs/heads/published", cwd=worktree)
+        completed = self.read_publication(worktree)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    def test_keeps_an_amended_result_that_was_reset_away(self) -> None:
+        worktree = self.create()
+        self.amend(worktree, "never published\n")
+        git("reset", "-q", "--hard", "origin/main", cwd=worktree)
+        self.assertNotEqual(self.read_publication(worktree).returncode, 0)
+
+    def test_keeps_a_draft_restored_after_its_amend_and_then_reset_away(self) -> None:
+        worktree = self.create()
+        draft = git("rev-parse", "HEAD", cwd=worktree)
+        self.amend(worktree, "published\n")
+        git("push", "-q", "origin", "HEAD:refs/heads/published", cwd=worktree)
+        published = git("rev-parse", "HEAD", cwd=worktree)
+        git("reset", "-q", "--hard", draft, cwd=worktree)
+        git("reset", "-q", "--hard", published, cwd=worktree)
+        self.assertNotEqual(self.read_publication(worktree).returncode, 0)
+
+    def test_keeps_other_work_beside_an_amend_after_a_log_entry_is_deleted(self) -> None:
+        worktree = self.create()
+        git("push", "-q", "origin", "HEAD:refs/heads/first-draft", cwd=worktree)
+        git("switch", "-q", "--detach", "origin/main", cwd=worktree)
+        (worktree / "other.txt").write_text("never published\n")
+        git("add", "other.txt", cwd=worktree)
+        git("commit", "-q", "-m", "other work", cwd=worktree)
+        other_work = git("rev-parse", "HEAD", cwd=worktree)
+        git("switch", "-q", "work/task-1", cwd=worktree)
+        self.amend(worktree, "published\n")
+        git("push", "-q", "origin", "HEAD:refs/heads/published", cwd=worktree)
+        git("reflog", "delete", "HEAD@{1}", cwd=worktree)
+        self.assertNotEqual(self.read_publication(worktree).returncode, 0)
+        git("branch", "saved", other_work, cwd=worktree)
+        completed = self.read_publication(worktree)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
     def test_remote_refs_preserve_non_utf8_bytes(self) -> None:
         worktree = self.create()
         git("push", "origin", "HEAD:refs/heads/published", cwd=worktree)

@@ -155,12 +155,27 @@ def ref_coverage(repo: Path | str, oid: str, tips: dict[str, str], *, ancestors:
     return {"state": "unknown", "method": "unknown", "remote_ref": None}
 
 
+def commits_replaced_by_amend(repo: Path | str, ref: str, run: GitReader = git) -> set[str]:
+    log = Path(run(repo, "rev-parse", "--path-format=absolute", "--git-path", f"logs/{ref}"))
+    if not log.is_file():
+        return set()
+    entries = log.read_bytes().decode(errors="surrogateescape")
+    replaced: dict[str, bool] = {}
+    for old, new, action in re.findall(r"(?m)^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [^\t\n]*\t?(.*)$", entries):
+        replaced[old] = action.startswith("commit (amend):")
+        replaced[new] = False
+    return {commit for commit, amended in replaced.items() if amended}
+
+
 def check_retirement(repo: Path | str, run: GitReader = git) -> None:
     verify_original_history(repo, run)
     head = run(repo, "rev-parse", "HEAD")
     branch = run(repo, "rev-parse", "--symbolic-full-name", "HEAD").removeprefix("refs/heads/")
     reflogs = ["HEAD", *([f"refs/heads/{branch}"] if branch != "HEAD" else [])]
-    history = run(repo, "rev-list", "--walk-reflogs", "--no-commit-header", "--format=%H", *reflogs).split()
+    history = set[str]()
+    for ref in reflogs:
+        logged = run(repo, "rev-list", "--walk-reflogs", "--no-commit-header", "--format=%H", ref).split()
+        history |= set(logged) - commits_replaced_by_amend(repo, ref, run)
     snapshots = run(
         repo,
         "rev-list",
