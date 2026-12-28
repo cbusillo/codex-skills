@@ -526,6 +526,8 @@ def quota_reminder() -> str:
 def main(*, skills_only: bool = False, catalog_root: Path | None = None, runtime_catchup: bool = False,
          turn: bool = False, repository: bool = False) -> int:
     if turn:
+        if os.environ.get("CLAUDECODE") == "1":
+            print(f"Name each step's owning skill and load it before acting; see {SKILLS_PROTOCOL_PATH}.", flush=True)
         return 0
     if repository:
         print(repository_direction(session_start_folder(), read_marker(marker_path())))
@@ -595,7 +597,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Print overdue direction reminders and existing startup diagnostics.")
     parser.add_argument("--skills-only", action="store_true")
     parser.add_argument("--repository-direction", action="store_true", help="Print only the merged DIRECTION.md of the starting repository")
-    parser.add_argument("--turn", action="store_true", help="accepted for older sessions; prints nothing")
+    parser.add_argument("--turn", action="store_true", help="print a one-line skills reminder for each prompt")
     parser.add_argument("--runtime-catchup", action="store_true", help="Enable catch-up with the updated native hook timeout")
     parser.add_argument("--catalog-root", type=Path, help="Catalog checkout for status diagnostics")
     args = parser.parse_args()
