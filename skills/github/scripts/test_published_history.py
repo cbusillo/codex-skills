@@ -88,6 +88,18 @@ class PublicationTests(Fixture):
         git("reset", "-q", "--hard", published, cwd=worktree)
         self.assertNotEqual(self.read_publication(worktree).returncode, 0)
 
+    def test_keeps_other_work_beside_an_amend_after_a_log_entry_is_deleted(self) -> None:
+        worktree = self.create()
+        git("switch", "-q", "--detach", "origin/main", cwd=worktree)
+        (worktree / "other.txt").write_text("never published\n")
+        git("add", "other.txt", cwd=worktree)
+        git("commit", "-q", "-m", "other work", cwd=worktree)
+        git("switch", "-q", "work/task-1", cwd=worktree)
+        self.amend(worktree, "published\n")
+        git("push", "-q", "origin", "HEAD:refs/heads/published", cwd=worktree)
+        git("reflog", "delete", "HEAD@{1}", cwd=worktree)
+        self.assertNotEqual(self.read_publication(worktree).returncode, 0)
+
     def test_remote_refs_preserve_non_utf8_bytes(self) -> None:
         worktree = self.create()
         git("push", "origin", "HEAD:refs/heads/published", cwd=worktree)

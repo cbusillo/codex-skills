@@ -155,14 +155,16 @@ def ref_coverage(repo: Path | str, oid: str, tips: dict[str, str], *, ancestors:
     return {"state": "unknown", "method": "unknown", "remote_ref": None}
 
 
-def commits_not_replaced_by_amend(newest_first_reflog: str) -> set[str]:
-    last_exit: dict[str, str] = {}
-    next_action = ""
-    for entry in filter(None, newest_first_reflog.split("\n")):
-        commit, _, action = entry.partition(" ")
-        last_exit.setdefault(commit, next_action)
-        next_action = action
-    return {commit for commit, action in last_exit.items() if not action.startswith("commit (amend):")}
+def commits_replaced_by_amend(repo: Path | str, ref: str, run: GitReader = git) -> set[str]:
+    log = Path(run(repo, "rev-parse", "--path-format=absolute", "--git-path", f"logs/{ref}"))
+    if not log.is_file():
+        return set()
+    entries = log.read_bytes().decode(errors="surrogateescape")
+    replaced: dict[str, bool] = {}
+    for old, new, action in re.findall(r"(?m)^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [^\t\n]*\t?(.*)$", entries):
+        replaced[old] = action.startswith("commit (amend):")
+        replaced[new] = False
+    return {commit for commit, amended in replaced.items() if amended}
 
 
 def check_retirement(repo: Path | str, run: GitReader = git) -> None:
@@ -172,9 +174,8 @@ def check_retirement(repo: Path | str, run: GitReader = git) -> None:
     reflogs = ["HEAD", *([f"refs/heads/{branch}"] if branch != "HEAD" else [])]
     history = set[str]()
     for ref in reflogs:
-        history |= commits_not_replaced_by_amend(
-            run(repo, "log", "--walk-reflogs", "--no-show-signature", "--no-patch", "--format=%H %gs", ref, "--")
-        )
+        logged = run(repo, "rev-list", "--walk-reflogs", "--no-commit-header", "--format=%H", ref).split()
+        history |= set(logged) - commits_replaced_by_amend(repo, ref, run)
     snapshots = run(
         repo,
         "rev-list",
