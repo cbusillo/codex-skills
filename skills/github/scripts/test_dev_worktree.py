@@ -576,7 +576,7 @@ class WorktreeTests(unittest.TestCase):
         evidence.mkdir(parents=True)
         os.utime(evidence, (0, 0))
         first = self.run_helper(self.repo, "one", "HEAD")
-        self.assertFalse(evidence.exists())
+        self.assertTrue(evidence.exists())
         self.assertEqual(first.returncode, 0, first.stderr)
         second = self.run_helper(first.stdout.strip(), "two", self.initial)
         self.assertEqual(second.returncode, 0, second.stderr)

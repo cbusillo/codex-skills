@@ -124,13 +124,11 @@ def report_artifact_roots(repo: Path, task: str) -> None:
           "See skills/github/references/worktrees.md for retention.", file=sys.stderr)
 
 
-def sweep_evidence(repo: Path, task: str, *, expire: bool = True) -> None:
+def sweep_evidence(repo: Path, task: str) -> None:
     try:
         report_artifact_roots(repo, task)
-        if expire:
-            sweep(apply=True, budget_seconds=5)
-    except (ImportError, OSError, ValueError, subprocess.CalledProcessError) as exc:
-        print(f"dev-worktree: evidence sweep unavailable; creation continues: {exc}", file=sys.stderr)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"dev-worktree: evidence folder unavailable; creation continues: {exc}", file=sys.stderr)
 
 
 RETENTION_SECONDS = 30 * 86400
@@ -310,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
             refresh_primary(Path(args[0]))
             if not task_only:
                 retire_finished(Path(args[0]))
-            sweep_evidence(Path(args[0]), args[1], expire=not task_only)
+            sweep_evidence(Path(args[0]), args[1])
         if helper:
             os.execve(str(helper), [str(helper), *args], host_environment(args))
         if len(args) != 3 or args[0] == "retire":

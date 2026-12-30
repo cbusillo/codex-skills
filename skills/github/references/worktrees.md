@@ -85,12 +85,10 @@ and disjoint from retained/worktree roots.
 Optional `evidenceMount` requires a mounted ancestor of the evidence root.
 Verify external storage identity/mounts through the host storage guard before writing either root; never create a fallback mount directory.
 
-Ordinary creation expires evidence older than 30 quiet days, stopping
-new units after five seconds; a started unit may take longer and finishes. Failures keep evidence
-and report without blocking creation. Missing roots are empty sweeps; idle
-computers keep expired evidence until new work starts.
-Preview: `<catalog>/skills/github/scripts/dev-worktree sweep-evidence`; add
-`--apply` to expire. Unreadable units are kept and symlinks are not followed.
+Creation deletes no evidence (Director, December 30, 2026): cbusillo/agent-catalog's
+worktree tool moves it aside first, so a mistake can be undone. Missing roots are empty sweeps.
+Preview by hand: `<catalog>/skills/github/scripts/dev-worktree sweep-evidence`; add
+`--apply` to delete for good. Unreadable units are kept and symlinks are not followed.
 Age uses modification timestamps, so preserved timestamps keep their old age;
 files already open can still change after measurement.
 Active work and its inputs, including inputs a run only reads, belong in task
